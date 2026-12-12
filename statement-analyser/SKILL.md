@@ -1,11 +1,11 @@
 ---
 name: statement-analyser
-description: Personal finance analyst for bank and credit card statements (PDF, scanned image, CSV or Excel export). Builds a private local ledger across months, categorises spending, finds subscriptions, fees, duplicate charges and unusual payments, tracks budgets, savings goals, card debt and Indian tax deductions, forecasts the month, and answers money questions with exact figures. Use whenever the user shares a statement or asks where their money goes, what they spend on something, which subscriptions or fees they pay, how this month compares, whether they're on budget, or how to save, even if they don't say "analyse".
+description: Personal finance analyst for bank and credit card statements (PDF, scanned image, CSV or Excel export). Builds a private local ledger across months, categorises spending, finds subscriptions, fees, duplicate charges and unusual payments, tracks budgets, savings goals, card debt and Indian tax deductions, forecasts the month, answers money questions with exact figures, and keeps an interactive dashboard in step with the chat. Use whenever the user shares a statement or asks where their money goes, what they spend on something, which subscriptions or fees they pay, how this month compares, whether they're on budget, or how to save, even if they don't say "analyse".
 license: MIT
 compatibility: Needs Python 3.8+ (standard library only). Runs offline; no API keys.
 metadata:
   author: Ajayveer Singh Pasricha
-  version: "2.0.0"
+  version: "2.1.0"
   tags: personal-finance, bank-statement, credit-card, budgeting, expense-tracker, india, upi
 ---
 
@@ -16,8 +16,10 @@ into a local ledger (`./finance-ledger/`) that grows with every statement, so yo
 answer questions across months, track budgets and goals, and spot what changed.
 
 Everything runs through one script: `python3 <skill-dir>/scripts/finance.py`, run from
-the user's working folder (written `finance.py` below). It prints JSON. The full
-command reference is in `references/commands.md`.
+the user's working folder (written `finance.py` below). It prints JSON. The ledger is
+`./finance-ledger/` unless `--ledger DIR` or the `SA_LEDGER` environment variable says
+otherwise; `finance.py ledger info` shows which folder is in use. The full command
+reference is in `references/commands.md`.
 
 ## Privacy rules (always)
 
@@ -68,6 +70,8 @@ finance.py set <id> --category "Personal Care"                              # on
 ```
 
 When the user tells you what a payee is, add a rule. That's how the ledger learns.
+Refunds, reversals and cashback take the category of what was refunded (an Amazon
+refund is Shopping) and reduce it; they are never counted as income.
 Card-bill payments must be `Card Payment` and moves between the user's own accounts
 `Self Transfer`. Both are excluded from spending, so bank and card statements combine
 without double counting.
@@ -91,7 +95,7 @@ actions with monthly amounts.
 3. The top 3 actions from `insights` with their monthly amounts. Name fees, duplicates and interest specifically.
 4. Recurring payments and anything unusual worth checking.
 5. What didn't reconcile or couldn't be read.
-6. Where the report is saved (suggest opening `report.html`).
+6. Where the report is saved (suggest opening `report.html`), and the dashboard link (below).
 
 Then offer next steps: set a budget, add a goal, compare months, dig into a category.
 
@@ -102,17 +106,42 @@ Never add up transactions in your head. Use `ask`; it filters and totals the led
 | Question | Command |
 | --- | --- |
 | How much on Swiggy in October? | `ask total --merchant swiggy --month 2026-10` |
+| Food delivery (or cabs, streaming…) in October? | `ask total --merchant @food-delivery --month 2026-10 --by merchant`; name the merchants it included |
 | Food spend by month | `ask trend --category food` |
 | Compare Oct vs Nov | `ask compare --a 2026-10 --b 2026-11` (add `--by merchant`) |
 | Biggest purchases this year | `ask top --period 2026 --n 10` |
 | Where did most money go? | `ask top --by category` or `ask categories --month 2026-11` |
 | Find that Amazon order | `ask search amazon --month 2026-11` |
 | Subscriptions, fees, debt, tax | `ask recurring`, `ask fees`, `ask debt`, `ask tax` |
+| Fees on one card | `ask fees --account 9999` (analysis views take `--account` and a period only) |
 | Am I on budget? Will I hit my goal? | `ask budgets`, `ask goals`, `ask forecast` |
 
 By default, totals mean **spending net of refunds**. Pass `--category`, `--direction` or
-`--all` for income, investments or card payments. More recipes, and how to read
+`--all` for income, investments or card payments; then quote `money_out`, `money_in` or
+`net_flow`, not `net_spend` (which still counts only the spending rows). More recipes, and how to read
 each view, are in `references/questions.md`.
+
+## 6. Interactive dashboard (driven by this chat)
+
+`finance.py view` writes `finance-ledger/dashboard.html`: one offline page with every
+transaction, live filters, month and category charts, a sortable table, budgets, goals,
+subscriptions and alerts. The user explores it; you steer it.
+
+- **After the first import**, run `finance.py view` and give the user the `open` link
+  from the output. From then on, `import`, `rule`, `set`, `budget`, `goal` and
+  `ledger remove-source` refresh it automatically (`dashboard_refreshed` in their
+  output); tell the user to reload the page.
+- **When you answer a question**, pin the answer with the same filters you used for
+  `ask`, so the page opens on the rows behind it:
+  `finance.py view --merchant swiggy --month 2026-10 --title "Swiggy in October?" --note "₹1,770 over 3 orders, ₹950 bank + ₹820 card"`.
+  The figure on the page is recomputed by the script, so it always matches `ask`. Use
+  `--highlight ID,ID` for specific rows (a duplicate pair, say) and `--no-pin` for
+  a passing look that shouldn't go in the "Chat answers" list.
+- **Prompts come back from the page.** Rows and views have "Ask Claude" buttons that copy
+  prompts such as "change the category of Swiggy, ₹455.00 on 2026-12-03 (id 1a2b…) to:".
+  Act on them with `set`, `rule add` or `ask`, then pin the result with `view`.
+- Keep notes short, with amounts; they show on the page. Never put full account numbers
+  in a note (digit runs are masked anyway).
 
 ## Budgets and goals
 
@@ -128,8 +157,8 @@ funded from the typical monthly surplus, earliest deadline first. Suggest a budg
 
 ## Files
 
-- `scripts/finance.py`: the CLI (import, check, report, ask, rule, set, budget, goal, ledger)
-- `scripts/sa_core.py`, `sa_ledger.py`, `sa_analysis.py`, `sa_query.py`, `sa_render.py`: modules it uses
+- `scripts/finance.py`: the CLI (import, check, report, ask, view, rule, set, budget, goal, ledger)
+- `scripts/sa_core.py`, `sa_ledger.py`, `sa_analysis.py`, `sa_query.py`, `sa_render.py`, `sa_view.py`: modules it uses (`sa_view.py` builds the dashboard)
 - `references/commands.md`: every command and option, ledger files, CSV detection
 - `references/questions.md`: question recipes and how to read each analysis view
 - `references/schema.md`: the transactions JSON format

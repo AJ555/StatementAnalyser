@@ -27,6 +27,7 @@ It's pure Python standard library: no API keys, no cloud, no data leaves your co
 | **Debt view** | Card dues, minimum-due trap, interest paid, EMI-to-income ratio |
 | **Financial health** | Savings rate, emergency-fund months, fee share, discretionary share |
 | **Tax checklist (India)** | Possible 80C, 80D, 80CCD(1B), 24(b), HRA/80GG, 80E, 80G, 80TTA items for the financial year |
+| **Live dashboard** | An interactive page (`finance-ledger/dashboard.html`) the agent keeps in step with the chat: it pins each answer with the rows behind it, refreshes after every import or fix, and lets you filter, drill in and copy "Ask Claude" prompts back into the chat |
 | **Reports** | Markdown, a self-contained HTML report with charts (light and dark), JSON, CSV for Excel or Sheets |
 | **Learns from you** | Tell it "payments to Ramesh are rent" once; it saves a rule for every future statement |
 
@@ -43,13 +44,16 @@ Requires Python 3.8 or newer.
 ## Use
 
 Just talk to your agent: *"Here's my HDFC statement, where's my money going?"* It
-reads the file, imports it, writes `statement-report/report.html`, and answers follow-ups.
+reads the file, imports it, writes `statement-report/report.html` and the live
+dashboard `finance-ledger/dashboard.html`, and answers follow-ups. Each answer is
+pinned to the dashboard with the transactions behind it; reload the page to see it.
 
 The script also works on its own:
 ```bash
 python3 statement-analyser/scripts/finance.py import statement.csv --institution "HDFC Bank" --last4 1234
 python3 statement-analyser/scripts/finance.py report
 python3 statement-analyser/scripts/finance.py ask total --category food --month 2026-11
+python3 statement-analyser/scripts/finance.py view --merchant @food-delivery --month 2026-11 --title "Food delivery in November"
 ```
 See [`statement-analyser/references/commands.md`](statement-analyser/references/commands.md) for every command.
 

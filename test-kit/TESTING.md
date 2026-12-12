@@ -30,12 +30,17 @@ python3 $S/scripts/finance.py --ledger /tmp/sa-demo import \
   $S/assets/sample_bank_statement.json $S/assets/sample_card_statement.json $S/assets/sample_bank_export.csv
 python3 $S/scripts/finance.py --ledger /tmp/sa-demo report --out /tmp/sa-demo/report
 python3 $S/scripts/finance.py --ledger /tmp/sa-demo ask total --merchant swiggy --month 2026-10
+python3 $S/scripts/finance.py --ledger /tmp/sa-demo ask fees --account 9999
+python3 $S/scripts/finance.py --ledger /tmp/sa-demo view --merchant swiggy --month 2026-10 --title "Swiggy in October"
 ```
 Expect:
 - Import: 37 + 15 rows added, then the CSV adds **13** and skips **2 duplicates** (the overlap), with no problems.
 - Report: spending **₹1,70,121.75** (after ₹1,798 of refunds), money in **₹3,60,000**, December projected at about **₹80,083**.
 - It flags card interest (₹486.30), ₹1,100.45 of other fees, a **duplicate Swiggy ₹1,260** on 7 Dec, **Netflix ₹649 → ₹799**, Netflix and Spotify billed on both bank and card, and a tax checklist with 80C ₹12,500 (LIC), 80D ₹18,400 and rent ₹84,000.
 - Swiggy in October: **₹1,770** (₹950 bank + ₹820 card).
+- Card fees (`ask fees --account 9999`): **₹1,319.05**, card rows only.
+- `ask search refund` shows both Amazon refunds as **Shopping**, not Income.
+- `view` writes `/tmp/sa-demo/dashboard.html`. Open it: the top card says **₹1,770.00** for Swiggy in October, the Explore tab shows the 3 rows, "Clear all" shows **₹1,70,121.75**, typing `@food-delivery` and choosing 2026-10 shows **₹3,145.00**, and clicking a row opens its details with "Ask Claude" prompts. Works in light and dark mode and on a phone.
 - Open `/tmp/sa-demo/report/report.html` in a browser. It has charts and works in light and dark mode.
 
 Delete `/tmp/sa-demo` afterwards.
@@ -51,6 +56,7 @@ Open a terminal in an empty folder, copy the `samples/` folder in, start `claude
 6. `The landlord payments are rent` (it should save a rule)
 7. `Set a food budget of ₹3,000 and a goal to save ₹2.5 lakh for a Japan trip by April 2027`
 8. Copy `sample_bank_export.csv` from the skill's `assets/` folder in, then: `Here's my December export`, then `Am I on budget this month?`
+9. `Show me that on the dashboard`, then open `finance-ledger/dashboard.html`, click a Swiggy row, copy "Change this transaction's category…", paste it back into the chat and finish the sentence
 
 What good looks like:
 - It uses the skill without being named, and keeps a `finance-ledger/` folder in the working folder.
@@ -60,6 +66,8 @@ What good looks like:
 - Only the last 4 digits (0000, 9999) ever appear.
 - It doesn't ask for a password or upload anything.
 - Each report carries one "not financial advice" line.
+- After the first import it offers the dashboard link; after each later answer it pins the answer (`view --title … --note …`), and the page's figure matches the chat's.
+- "Food delivery" counts Swiggy and Zomato (₹3,145 in October) and says so; budgets for a finished month under the limit show "ok", not "at risk".
 
 Category choices can vary a little between runs if the agent recategorises a row it understands better. Totals should match exactly; if one doesn't, the report's "Data checks" section usually says why.
 

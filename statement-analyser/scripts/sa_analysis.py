@@ -186,7 +186,7 @@ def find_anomalies(period_rows: list, history: list, avg_month: float, recurring
             reason = "large payment to a new merchant"
         if reason:
             out.append({"date": t["date"], "merchant": t["merchant"], "category": t["category"],
-                        "amount": t["amount"], "account": t["account_label"], "reason": reason})
+                        "amount": t["amount"], "account": t["account_label"], "reason": reason, "id": t["id"]})
     out.sort(key=lambda a: -a["amount"])
     return out[:10]
 
@@ -440,12 +440,19 @@ def analyse(txns: list, statements: list, budgets=None, goals=None, currency=Non
                 continue
             spent = monthly[target_month]["spend"] if c == "Total" else cat_month[target_month].get(c, 0.0)
             projected = spent * proj_factor
-            status = "over" if spent > limit else ("at risk" if projected > limit or spent >= 0.8 * limit else "ok")
+            in_progress = target_month not in complete
+            if spent > limit:
+                status = "over"
+            elif in_progress and (projected > limit or spent >= 0.8 * limit):
+                status = "at risk"  # only a month still running can still go over
+            else:
+                status = "ok"
             history_over = sum(1 for m in base_months
                                if (monthly[m]["spend"] if c == "Total" else cat_month[m].get(c, 0.0)) > limit)
             budget_rows.append({"category": c, "month": target_month, "limit": r2(limit), "spent": r2(spent),
                                 "projected": r2(projected), "left": r2(limit - spent), "status": status,
                                 "used": round(spent / limit, 4) if limit else None,
+                                "month_complete": not in_progress,
                                 "months_over_recently": history_over, "months_checked": len(base_months)})
         budget_rows.sort(key=lambda b: (-(b["used"] or 0)))
 
@@ -478,8 +485,13 @@ def analyse(txns: list, statements: list, budgets=None, goals=None, currency=Non
                           "progress": round(saved / target, 4) if target else None, "status": status})
     if goal_rows:
         total_need = sum(g["needed_per_month"] for g in goal_rows if g["status"] != "reached")
+        spare = avg_surplus - total_need
         goals_summary = {"needed_per_month": r2(total_need), "average_surplus": r2(avg_surplus),
-                         "gap": r2(avg_surplus - total_need)}
+                         "left_after_goals": r2(max(spare, 0.0)), "shortfall": r2(max(-spare, 0.0)),
+                         "readable": (f"goals need {money(total_need, cur)} a month; a typical month leaves "
+                                      f"{money(avg_surplus, cur)}, so "
+                                      + (f"{money(spare, cur)} is left after funding them" if spare >= 0
+                                         else f"you are {money(-spare, cur)} a month short"))}
     else:
         goals_summary = None
 

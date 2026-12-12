@@ -11,6 +11,9 @@ Commands (all output is JSON on stdout unless noted):
   budget ...         monthly budgets per category (set | list | remove)
   goal ...           savings goals (add | list | update | remove)
   ledger ...         info | export | remove-source FILE | delete --yes
+  view [filters]     write the interactive dashboard (finance-ledger/dashboard.html),
+                     optionally focused on a question with --title/--note; refreshed
+                     automatically after every command that changes the ledger
 
 The ledger lives in ./finance-ledger (override with --ledger or $SA_LEDGER).
 Standard library only. Nothing is sent over the network.
@@ -19,9 +22,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import shlex
 import shutil
 import sys
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -29,9 +33,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sa_analysis import analyse, fy_start_for  # noqa: E402
 from sa_core import CATEGORIES, parse_period  # noqa: E402
 from sa_ledger import Ledger, default_ledger_dir, normalise, read_statement  # noqa: E402
-from sa_query import (ANALYSIS_VIEWS, analysis_view, q_categories, q_compare, q_list,  # noqa: E402
-                      q_search, q_top, q_total, q_trend, period_bounds)
+from sa_query import (ANALYSIS_UNSUPPORTED, ANALYSIS_VIEWS, MERCHANT_GROUPS, account_filter,  # noqa: E402
+                      analysis_view, q_categories, q_compare, q_list, q_search, q_top, q_total, q_trend,
+                      period_bounds)
 from sa_render import write_csv, write_outputs, TXN_FIELDS  # noqa: E402
+import sa_view  # noqa: E402
 
 
 def emit(obj) -> None:
@@ -104,10 +110,11 @@ def cmd_import(args) -> int:
     by_cat = {}
     for t in led.txns:
         by_cat[t["category_source"]] = by_cat.get(t["category_source"], 0) + 1
-    emit({"ledger": str(led.dir), "imported": results, "problems": problems,
-          "ledger_transactions": len(led.txns),
-          "uncategorised": sum(1 for t in led.txns if t["category"] in {"Other", "Transfers"} and t["direction"] == "debit"),
-          "next": "run `report`, or `ask ...` to answer questions"})
+    out = {"ledger": str(led.dir), "imported": results, "problems": problems,
+           "ledger_transactions": len(led.txns),
+           "uncategorised": sum(1 for t in led.txns if t["category"] in {"Other", "Transfers"} and t["direction"] == "debit"),
+           "next": "run `report`, `view` for the interactive dashboard, or `ask ...` to answer questions"}
+    emit(refreshed(led, out) if results else out)
     return 0 if results else 1
 
 
@@ -159,8 +166,10 @@ def run_analysis(args, led, txns, stmts):
 
 def cmd_report(args) -> int:
     led, txns, stmts, problems = dataset(args)
+    if args.account:
+        txns, stmts = account_filter(txns, stmts, args.account)
     if not txns:
-        return fail("no transactions", 1)
+        return fail("no transactions" + (f" on an account matching {args.account!r}" if args.account else ""), 1)
     try:
         a = run_analysis(args, led, txns, stmts)
     except ValueError as e:
@@ -185,11 +194,23 @@ def cmd_ask(args) -> int:
     led, txns, stmts, problems = dataset(args)
     view = args.view
     if view in ANALYSIS_VIEWS:
+        used = [f"--{k}" for k in ANALYSIS_UNSUPPORTED if getattr(args, k, None) not in (None, False, "")]
+        if used:
+            return fail(f"`ask {view}` can't be filtered by {', '.join(used)}; it takes --account, a period and "
+                        f"--currency. For matching rows use `ask list` or `ask total` with those filters "
+                        f"(e.g. `ask total --category fees --account 9999`).")
+        if args.account:
+            txns, stmts = account_filter(txns, stmts, args.account)
+            if not txns:
+                return fail(f"no account matching {args.account!r}; see `ask accounts`")
         try:
             a = run_analysis(args, led, txns, stmts)
         except ValueError as e:
             return fail(str(e))
-        emit(analysis_view(a, view))
+        out = analysis_view(a, view)
+        if args.account and isinstance(out, dict):
+            out = dict(out, accounts_included=sorted({t["account_label"] for t in txns}))
+        emit(out)
         return 0
     if view == "accounts":
         emit(sorted({(t["account_label"], t["currency"]) for t in txns}))
@@ -198,7 +219,14 @@ def cmd_ask(args) -> int:
           "search": q_search, "categories": q_categories}[view]
     if view == "compare" and not (args.a and args.b):
         return fail("compare needs --a PERIOD and --b PERIOD (e.g. --a 2026-10 --b 2026-11)")
-    emit(fn(txns, args))
+    try:
+        res = fn(txns, args)
+    except ValueError as e:
+        return fail(str(e))
+    if args.merchant and "@" in args.merchant and isinstance(res, dict):
+        res["merchant_groups"] = {g: MERCHANT_GROUPS[g[1:]] for g in
+                                  (x.strip().lower() for x in args.merchant.split(",")) if g.startswith("@")}
+    emit(res)
     return 0
 
 
@@ -227,7 +255,7 @@ def cmd_rule(args) -> int:
         led.rules = [r for r in led.rules if r["match"] != rule["match"]] + [rule]
     changed = led.recategorise()
     led.save(("ledger", "rules"))
-    emit({"rules": led.rules, "transactions_updated": changed})
+    emit(refreshed(led, {"rules": led.rules, "transactions_updated": changed}))
     return 0
 
 
@@ -243,7 +271,8 @@ def cmd_set(args) -> int:
         if args.merchant:
             t["merchant"] = args.merchant
     led.save(("ledger",))
-    emit({"updated": [{"id": t["id"], "date": t["date"], "merchant": t["merchant"], "category": cat} for t in hit]})
+    emit(refreshed(led, {"updated": [{"id": t["id"], "date": t["date"], "merchant": t["merchant"], "category": cat}
+                                     for t in hit]}))
     return 0
 
 
@@ -259,6 +288,8 @@ def cmd_budget(args) -> int:
         led.budgets.pop(match_category(args.category), None)
     if args.action != "list":
         led.save(("budgets",))
+        emit(refreshed(led, {"budgets": led.budgets}))
+        return 0
     emit({"budgets": led.budgets})
     return 0
 
@@ -286,6 +317,9 @@ def cmd_goal(args) -> int:
     elif args.action == "remove":
         led.goals = [x for x in led.goals if x["name"].lower() != (args.name or "").lower()]
         led.save(("goals",))
+    if args.action != "list":
+        emit(refreshed(led, {"goals": led.goals}))
+        return 0
     emit({"goals": led.goals})
     return 0
 
@@ -313,13 +347,111 @@ def cmd_ledger(args) -> int:
             return fail("remove-source needs the file name as imported")
         n = led.remove_source(args.target)
         led.save(("ledger",))
-        emit({"removed_transactions": n})
+        emit(refreshed(led, {"removed_transactions": n}))
     elif args.action == "delete":
         if not args.yes:
             return fail("this deletes the whole ledger folder; repeat with --yes once the user has confirmed")
-        if led.dir.exists():
-            shutil.rmtree(led.dir)
-        emit({"deleted": str(led.dir)})
+        if not led.dir.exists():
+            emit({"deleted": False, "ledger": str(led.dir), "note": "there is no ledger folder here; nothing was deleted"})
+            return 0
+        shutil.rmtree(led.dir)
+        emit({"deleted": True, "ledger": str(led.dir)})
+    return 0
+
+
+# -------------------------------------------------------------------- view --
+
+FOCUS_KEYS = ("month", "period", "from_", "to", "merchant", "category", "account", "text", "direction")
+
+
+def dashboard_path(led, state) -> Path:
+    return Path(state.get("out") or led.dir / sa_view.DEFAULT_NAME)
+
+
+def render_dashboard(led, state):
+    if not led.txns:
+        return None
+    a = analyse(led.txns, led.statements, budgets=led.budgets, goals=led.goals)
+    path = dashboard_path(led, state)
+    sa_view.write_page(path, a, led.txns, state, MERCHANT_GROUPS, led.dir)
+    return path
+
+
+def refreshed(led, out: dict) -> dict:
+    """Re-render the dashboard after a change, if the user has one."""
+    state = sa_view.load_state(led.dir)
+    path = dashboard_path(led, state)
+    if path.exists():
+        try:
+            render_dashboard(led, state)
+            out["dashboard_refreshed"] = str(path)
+        except (ValueError, OSError) as e:
+            out["dashboard_error"] = str(e)
+    return out
+
+
+def focus_command(args) -> str:
+    parts = ["finance.py", "ask", "total"]
+    flags = {"month": "--month", "period": "--period", "from_": "--from", "to": "--to", "merchant": "--merchant",
+             "category": "--category", "account": "--account", "text": "--text", "direction": "--direction"}
+    for k, flag in flags.items():
+        v = getattr(args, k, None)
+        if v:
+            parts += [flag, shlex.quote(str(v))]
+    if args.all:
+        parts.append("--all")
+    return " ".join(parts)
+
+
+def cmd_view(args) -> int:
+    led = Ledger(args.ledger)
+    if not led.exists() or not led.txns:
+        return fail(f"no ledger at {led.dir}; import a statement first")
+    state = sa_view.load_state(led.dir)
+    state.setdefault("notes", [])
+    if args.out:
+        state["out"] = str(Path(args.out).resolve())
+    if args.clear_notes:
+        state["notes"] = []
+    filtered = any(getattr(args, k, None) for k in FOCUS_KEYS) or args.all
+    if filtered or args.title or args.note or args.highlight:
+        args.by, args.min, args.max = None, None, None
+        try:
+            res = q_total(led.txns, args)
+        except ValueError as e:
+            return fail(str(e))
+        start, end = period_bounds(args)
+        filters = {"merchant": args.merchant, "category": args.category, "account": args.account,
+                   "text": args.text, "direction": args.direction, "all": bool(args.all),
+                   "from": start.isoformat() if start else None, "to": end.isoformat() if end else None}
+        if args.month:
+            filters["month"] = args.month
+        focus = {"stamp": datetime.now().strftime("%Y%m%d%H%M%S%f"),
+                 "at": datetime.now().isoformat(timespec="seconds"),
+                 "title": sa_view.clean_note(args.title), "note": sa_view.clean_note(args.note),
+                 "filters": {k: v for k, v in filters.items() if v},
+                 "figure": {"readable": res["readable"], "net_spend": res["net_spend"], "money_out": res["money_out"],
+                            "money_in": res["money_in"], "count": res["count"],
+                            "detail": (f"{res['count']} transactions, {res['first']} to {res['last']}. {res['scope'][0].upper()}{res['scope'][1:]}."
+                                       if res["count"] else "No transactions match.")} if filtered else None,
+                 "command": focus_command(args) if filtered else None,
+                 "highlight": [i.strip() for i in (args.highlight or "").split(",") if i.strip()]}
+        state["focus"] = focus
+        if (args.title or args.note) and not args.no_pin:
+            state["notes"] = (state["notes"] + [focus])[-sa_view.MAX_NOTES:]
+    elif args.reset:
+        state["focus"] = None
+    try:
+        path = render_dashboard(led, state)
+    except ValueError as e:
+        return fail(str(e))
+    sa_view.save_state(led.dir, state)
+    focus = state.get("focus")
+    emit({"written": str(path), "open": path.resolve().as_uri(),
+          "focus": {k: focus.get(k) for k in ("title", "figure", "command")} if focus else None,
+          "pinned_answers": len(state["notes"]),
+          "tip": "Open the file in a browser. It refreshes itself on disk after import, rule, set, budget and goal; "
+                 "the viewer reloads the page to see changes."})
     return 0
 
 
@@ -360,6 +492,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_file_opts(p)
     add_period(p)
     p.add_argument("--fy", help="Indian financial year for the tax checklist, e.g. FY2026-27")
+    p.add_argument("--account", help="only accounts whose label contains this, e.g. 9999")
     p.add_argument("--out", default="statement-report")
     p.add_argument("--format", default="md,html,json,csv")
     p.set_defaults(fn=cmd_report)
@@ -372,7 +505,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_file_opts(p)
     add_period(p)
     p.add_argument("--fy")
-    p.add_argument("--merchant", help="text in merchant or description; comma for several")
+    p.add_argument("--merchant", help="text in merchant or description; comma for several; "
+                                      "@food-delivery, @quick-commerce, @ride-hailing, @streaming, @online-shopping")
     p.add_argument("--category", help="category name(s), comma separated")
     p.add_argument("--text", help="text in the description")
     p.add_argument("--account", help="text in the account label, e.g. 9999")
@@ -416,6 +550,24 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--by", help="YYYY-MM-DD")
     p.add_argument("--saved", type=float)
     p.set_defaults(fn=cmd_goal)
+
+    p = sub.add_parser("view", help="write the interactive dashboard, optionally focused on a question")
+    add_period(p)
+    p.add_argument("--merchant", help="as for ask; @groups allowed")
+    p.add_argument("--category")
+    p.add_argument("--account")
+    p.add_argument("--text")
+    p.add_argument("--direction", choices=["debit", "credit"])
+    p.add_argument("--all", action="store_true")
+    p.add_argument("--currency")
+    p.add_argument("--title", help="the question being answered, shown at the top")
+    p.add_argument("--note", help="your short answer, shown under the figure and pinned to Chat answers")
+    p.add_argument("--highlight", help="transaction ids to highlight, comma separated")
+    p.add_argument("--no-pin", action="store_true", help="show the focus without adding it to Chat answers")
+    p.add_argument("--reset", action="store_true", help="drop the current focus")
+    p.add_argument("--clear-notes", action="store_true", help="remove all pinned answers")
+    p.add_argument("--out", help="where to write it (default <ledger>/dashboard.html)")
+    p.set_defaults(fn=cmd_view)
 
     p = sub.add_parser("ledger", help="ledger housekeeping")
     p.add_argument("action", choices=["info", "export", "remove-source", "delete"])

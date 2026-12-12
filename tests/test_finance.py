@@ -218,6 +218,135 @@ class AnalysisTests(TempLedger):
         self.assertEqual((self.ledger / ".gitignore").read_text().strip(), "*")
 
 
+class FixTests(TempLedger):
+    """Regressions from the v2.0 sandbox test run."""
+    def setUp(self):
+        super().setUp()
+        code, _ = self.cli("import", BANK, CARD, CSV)
+        assert code == 0
+
+    def test_refunds_are_not_income(self):
+        self.assertEqual(categorise("AMAZON REFUND", "", "credit"), "Shopping")
+        self.assertEqual(categorise("SALARY CREDIT ACME", "", "credit"), "Income")
+        _, out = self.cli("ask", "search", "refund")
+        self.assertTrue(out["rows"])
+        self.assertTrue(all(r["category"] != "Income" for r in out["rows"]))
+        _, rep = self.cli("report", "--out", self.tmp / "r")
+        self.assertAlmostEqual(rep["totals"]["spend"], 170121.75, places=2)
+        self.assertAlmostEqual(rep["totals"]["income"], 360000, places=2)
+
+    def test_analysis_views_take_account(self):
+        _, fees = self.cli("ask", "fees", "--account", "9999")
+        self.assertAlmostEqual(fees["total"], 1319.05, places=2)
+        self.assertEqual(fees["accounts_included"], ["Example Card ••9999"])
+        code, err = self.cli("ask", "fees", "--merchant", "late")
+        self.assertEqual(code, 1)
+        self.assertIn("ask total", err["error"])
+        _, rep = self.cli("report", "--account", "9999", "--out", self.tmp / "card")
+        self.assertAlmostEqual(rep["totals"]["spend"], 17337.05, places=2)
+        self.assertAlmostEqual(rep["totals"]["gross_spend"], 18236.05, places=2)
+
+    def test_all_scope_and_breakdown_refunds(self):
+        _, out = self.cli("ask", "categories", "--all", "--month", "2026-11")
+        self.assertAlmostEqual(out["net_flow"], out["money_in"] - out["money_out"], places=2)
+        self.assertIn("net_flow", out["scope"])
+        shop = next(b for b in out["breakdown"] if b["category"] == "Shopping")
+        self.assertEqual(shop["refunds"], 1798.0)
+        self.assertEqual(shop["money_in"], 1798.0)
+
+    def test_merchant_groups(self):
+        _, out = self.cli("ask", "total", "--merchant", "@food-delivery", "--month", "2026-10", "--by", "merchant")
+        self.assertAlmostEqual(out["net_spend"], 3145.0, places=2)
+        self.assertIn("swiggy", out["merchant_groups"]["@food-delivery"])
+        code, err = self.cli("ask", "total", "--merchant", "@nope")
+        self.assertEqual(code, 1)
+        self.assertIn("@food-delivery", err["error"])
+
+    def test_budget_status_for_finished_month(self):
+        self.cli("budget", "set", "food", "3000")
+        _, b = self.cli("ask", "budgets", "--period", "2026-10-01:2026-11-30")
+        self.assertEqual(b[0]["month"], "2026-11")
+        self.assertTrue(b[0]["month_complete"])
+        self.assertEqual(b[0]["status"], "ok")      # ₹2,406 of ₹3,000 in a finished month
+        _, b = self.cli("ask", "budgets")
+        self.assertEqual(b[0]["status"], "over")    # December, still running
+
+    def test_goal_summary_wording(self):
+        self.cli("goal", "add", "--name", "Trip", "--target", "250000", "--by", "2027-04-30")
+        _, g = self.cli("ask", "goals")
+        s = g["summary"]
+        self.assertNotIn("gap", s)
+        self.assertAlmostEqual(s["left_after_goals"], s["average_surplus"] - s["needed_per_month"], places=1)
+        self.assertEqual(s["shortfall"], 0)
+        self.assertIn("left after funding", s["readable"])
+
+    def test_delete_missing_ledger(self):
+        code, out = run("--ledger", self.tmp / "nothing-here", "ledger", "delete", "--yes")
+        self.assertEqual(code, 0)
+        self.assertFalse(out["deleted"])
+        code, out = self.cli("ledger", "delete", "--yes")
+        self.assertTrue(out["deleted"])
+        self.assertFalse(self.ledger.exists())
+
+
+class ViewTests(TempLedger):
+    def setUp(self):
+        super().setUp()
+        self.cli("import", BANK, CARD)
+
+    def page_data(self):
+        text = (self.ledger / "dashboard.html").read_text(encoding="utf-8")
+        blob = text.split('<script id="data" type="application/json">', 1)[1].split("</script>", 1)[0]
+        return text, json.loads(blob.replace("<\\/", "</"))
+
+    def test_view_writes_dashboard_with_focus_and_notes(self):
+        code, out = self.cli("view", "--merchant", "swiggy", "--month", "2026-10",
+                             "--title", "Swiggy in October?", "--note", "Card 4111111111111111 had 1 order")
+        self.assertEqual(code, 0)
+        self.assertTrue(out["open"].startswith("file://"))
+        self.assertEqual(out["focus"]["figure"]["readable"], "₹1,770.00")
+        self.assertEqual(out["focus"]["command"], "finance.py ask total --month 2026-10 --merchant swiggy")
+        text, data = self.page_data()
+        self.assertNotIn("4111111111111111", text)          # notes are masked
+        self.assertEqual(data["focus"]["filters"]["month"], "2026-10")
+        self.assertEqual(len(data["notes"]), 1)
+        spend = sum(t["s"] for t in data["txns"])
+        self.assertAlmostEqual(spend, 102570.75, places=2)    # page's per-row figures add up like the CLI
+        self.assertIn("not financial", text)
+        self.assertNotIn("<script src", text)                # self-contained, no network
+
+    def test_dashboard_refreshes_after_changes(self):
+        self.cli("view")
+        _, out = self.cli("import", CSV)
+        self.assertIn("dashboard_refreshed", out)
+        _, data = self.page_data()
+        self.assertEqual(len(data["txns"]), 65)
+        _, out = self.cli("rule", "add", "--match", "landlord", "--category", "housing", "--merchant", "Rent")
+        self.assertIn("dashboard_refreshed", out)
+        _, data = self.page_data()
+        self.assertIn("Rent", {t["m"] for t in data["txns"]})
+        _, out = self.cli("budget", "set", "food", "3000")
+        self.assertIn("dashboard_refreshed", out)
+        _, data = self.page_data()
+        self.assertEqual(data["analysis"]["budgets"][0]["limit"], 3000)
+
+    def test_no_dashboard_until_asked(self):
+        _, out = self.cli("budget", "set", "food", "3000")
+        self.assertNotIn("dashboard_refreshed", out)
+        self.assertFalse((self.ledger / "dashboard.html").exists())
+
+    def test_pins_reset_and_clear(self):
+        self.cli("view", "--category", "fees", "--title", "Fees")
+        self.cli("view", "--merchant", "netflix", "--note", "Price went up", "--no-pin")
+        _, data = self.page_data()
+        self.assertEqual(len(data["notes"]), 1)
+        self.assertEqual(data["focus"]["note"], "Price went up")
+        self.cli("view", "--reset", "--clear-notes")
+        _, data = self.page_data()
+        self.assertIsNone(data["focus"])
+        self.assertEqual(data["notes"], [])
+
+
 def make_xlsx(path: Path, rows):
     """Write a minimal one-sheet .xlsx using inline strings."""
     def cell(ref, v):

@@ -13,6 +13,7 @@ If the ledger doesn't cover the period asked, say which months it does cover
 | How much did I spend last month? | `ask total --month 2026-11` |
 | …on food / on Uber? | `ask total --category food --month 2026-11` · `ask total --merchant uber` |
 | …on Swiggy and Zomato together? | `ask total --merchant swiggy,zomato` |
+| …on food delivery / quick commerce / cabs / streaming? | `ask total --merchant @food-delivery --month 2026-10 --by merchant` (also `@quick-commerce`, `@ride-hailing`, `@streaming`, `@online-shopping`). Say which merchants were included; the output lists them under `merchant_groups` |
 | Average monthly grocery spend | `ask trend --category groceries` (use `average`) |
 | What did I spend most on? | `ask top --by category --period 2026` |
 | Top 10 merchants | `ask top --by merchant --n 10` |
@@ -27,7 +28,7 @@ If the ledger doesn't cover the period asked, say which months it does cover
 | How much did I invest? | `ask total --category investments` |
 | How much did I pay to cards? | `ask total --category "card payment"` |
 | Which subscriptions do I have? | `ask recurring` (category Subscriptions, status active) |
-| What fees was I charged? | `ask fees` |
+| What fees was I charged? | `ask fees` · on one card: `ask fees --account 9999` |
 | Am I paying card interest? | `ask debt` |
 | Am I on budget? | `ask budgets` |
 | Where will this month end up? | `ask forecast` |
@@ -41,13 +42,21 @@ If the ledger doesn't cover the period asked, say which months it does cover
 - **recurring**: `cadence` (weekly … yearly, `seen once` for a subscription seen a single time), `monthly_cost` and `annual_cost` at the current price, `next_expected`, `price_change`, `also_on` (same merchant billed on another account, a possible double subscription), `status` (`maybe stopped` if overdue).
 - **fees**: `by_type`: interest and finance charges, late fees, forex markup, minimum-balance penalties, annual fees, bounce charges, tax on fees, SMS and card charges.
 - **debt**: latest card statements (total due, minimum, due date), `interest_paid`, `late_fees`, `emi_monthly`, `emi_to_income`, `carrying_balance` (true when interest was charged). If carrying a balance, the top advice is to pay in full. Explain that paying only the minimum keeps interest compounding.
-- **budgets**: per budget for the latest month: `spent`, `projected` (month end), `left`, `status` (`ok`, `at risk` at 80% or projected over, `over`), and how often it was exceeded recently.
+- **budgets**: per budget for the latest month: `spent`, `projected` (month end), `left`, `month_complete`, `status` (`over` when spent is above the limit; `at risk` only while the month is still running and it's at 80% or projected over; otherwise `ok`), and how often it was exceeded recently.
 - **forecast**: only when the latest month is incomplete. `projected_total` adds what previous months spent after the same day to what's spent so far.
-- **goals**: `needed_per_month` vs the typical monthly surplus, funded earliest deadline first. `status`: on track, stretch (≥60% covered) or off track. If off track, offer options: a later date, a smaller target, or which category cuts close the gap.
+- **goals**: `needed_per_month` vs the typical monthly surplus, funded earliest deadline first. `status`: on track, stretch (≥60% covered) or off track. `summary` has `left_after_goals` (surplus still free once all goals are funded) and `shortfall` (how much a month is missing); `readable` says it in one sentence. If off track, offer options: a later date, a smaller target, or which category cuts close the gap.
 - **health**: savings rate (aim ≥20%), EMIs vs income (aim <30%), emergency fund in months of spending from bank balances (aim 6), fees as a share of spending, discretionary share (food, shopping, entertainment, travel, personal care; aim <30%).
 - **anomalies**: payments over 3× the usual for their category, or large first-time merchants. Ask; don't accuse.
 - **duplicates**: same merchant and amount on the same account within 2 days. Could be two genuine purchases, so present it as worth checking.
 - **tax** (INR only): possible deductions by section (80C, 80D, 80CCD(1B), 24(b), HRA/80GG, 80E, 80G, 80TTA) for the Indian financial year. Always pass on the caveat: these mostly apply under the old regime, limits change, and the user should confirm with a tax professional.
+
+## Totals with `--all`, `--category` or `--direction`
+
+These scopes include every direction. `money_out` and `money_in` are the plain sums,
+`net_flow` is money in minus money out, and `net_spend` counts only the spending rows
+among them (so it can be smaller than `money_out` when card payments or investments are
+included). In breakdowns, a category's `total` is already net of its refunds; `refunds`
+and `money_in` show what came back.
 
 ## Building a budget with the user
 

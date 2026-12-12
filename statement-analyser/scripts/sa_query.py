@@ -7,6 +7,37 @@ from sa_analysis import d, is_refund, is_spend, signed_spend, spend_cat
 from sa_core import NON_SPEND, money, parse_period
 
 
+# Themes that cut across categories ("food delivery" is part of Food & Dining,
+# "quick commerce" part of Groceries). Use as --merchant @food-delivery.
+MERCHANT_GROUPS = {
+    "food-delivery": ["swiggy", "zomato", "uber eats", "doordash", "deliveroo", "grubhub", "talabat",
+                      "foodpanda", "grabfood", "eatsure", "box8", "faasos", "just eat"],
+    "quick-commerce": ["blinkit", "zepto", "instamart", "bbnow", "bb now", "dunzo", "getir", "gopuff", "flink"],
+    "ride-hailing": ["uber", "ola", "rapido", "lyft", "bolt", "careem", "grab", "blusmart", "indrive"],
+    "streaming": ["netflix", "prime video", "hotstar", "jiocinema", "spotify", "youtube premium", "zee5",
+                  "sonyliv", "disney", "apple.com/bill", "apple music", "hbo", "max.com", "audible"],
+    "online-shopping": ["amazon", "flipkart", "myntra", "ajio", "meesho", "nykaa", "tatacliq", "ebay", "etsy"],
+}
+
+
+def merchant_terms(spec):
+    """Split a --merchant value into lower-case terms, expanding @groups."""
+    terms = []
+    for part in (spec or "").split(","):
+        part = part.strip().lower()
+        if not part:
+            continue
+        if part.startswith("@"):
+            key = part[1:].replace(" ", "-")
+            if key not in MERCHANT_GROUPS:
+                raise ValueError(f"unknown merchant group {part!r}; groups: "
+                                 + ", ".join("@" + g for g in sorted(MERCHANT_GROUPS)))
+            terms += MERCHANT_GROUPS[key]
+        else:
+            terms.append(part)
+    return terms
+
+
 def period_bounds(args):
     start = end = None
     if getattr(args, "period", None):
@@ -25,6 +56,7 @@ def filter_txns(txns: list, args, start=None, end=None) -> list:
         start, end = period_bounds(args)
     cats = [c.strip().lower() for c in (args.category or "").split(",") if c.strip()]
     explicit = bool(cats) or bool(args.direction) or args.all
+    terms = merchant_terms(args.merchant)
     out = []
     for t in txns:
         if args.currency and t["currency"] != args.currency.upper():
@@ -32,7 +64,7 @@ def filter_txns(txns: list, args, start=None, end=None) -> list:
         if start and d(t) < start or end and d(t) > end:
             continue
         hay = f"{t['merchant']} {t['description']}".lower()
-        if args.merchant and not any(m.strip().lower() in hay for m in args.merchant.split(",")):
+        if terms and not any(m in hay for m in terms):
             continue
         if args.text and args.text.lower() not in t["description"].lower():
             continue
@@ -56,7 +88,7 @@ def _sum(rows) -> dict:
     spend = sum(signed_spend(t) for t in rows)
     n_debits = sum(1 for t in rows if t["direction"] == "debit")
     return {"count": len(rows), "money_out": round(out_, 2), "money_in": round(in_, 2),
-            "net_spend": round(spend, 2),
+            "net_spend": round(spend, 2), "net_flow": round(in_ - out_, 2),
             "average_payment": round(out_ / n_debits, 2) if n_debits else None,
             "first": rows[0]["date"] if rows else None, "last": rows[-1]["date"] if rows else None}
 
@@ -69,7 +101,8 @@ def _cur(rows, args) -> str:
 
 def scope_note(args) -> str:
     if args.category or args.direction or args.all:
-        return "rows matching the filters, all directions"
+        return ("rows matching the filters, all directions; net_flow is money in minus money out, "
+                "net_spend counts only the spending rows among them (debits that are spending, minus refunds)")
     return "spending only (debits that are spending, minus refunds); card bill payments, transfers to self, investments and income are left out"
 
 
@@ -91,18 +124,28 @@ def group(rows, by: str, cur: str, n: int = 50) -> list:
             "month": lambda t: t["date"][:7], "year": lambda t: t["date"][:4],
             "account": lambda t: t["account_label"],
             "weekday": lambda t: d(t).strftime("%A"), "day": lambda t: t["date"]}[by]
-    acc = defaultdict(lambda: {"total": 0.0, "count": 0, "money_in": 0.0})
+    # total: net spending for spending rows (refunds already taken off), plain
+    # money out for other debits. money_in: every credit, refunds included.
+    acc = defaultdict(lambda: {"total": 0.0, "count": 0, "money_in": 0.0, "refunds": 0.0})
     for t in rows:
         k = keyf(t)
         if is_spend(t) or is_refund(t):
             acc[k]["total"] += signed_spend(t)
         elif t["direction"] == "debit":
             acc[k]["total"] += t["amount"]
-        else:
+        if t["direction"] == "credit":
             acc[k]["money_in"] += t["amount"]
+            if is_refund(t):
+                acc[k]["refunds"] += t["amount"]
         acc[k]["count"] += 1
-    items = [{by: k, "total": round(v["total"], 2), "money_in": round(v["money_in"], 2), "count": v["count"],
-              "readable": money(v["total"], cur)} for k, v in acc.items()]
+    items = []
+    for k, v in acc.items():
+        item = {by: k, "total": round(v["total"], 2), "money_in": round(v["money_in"], 2), "count": v["count"],
+                "readable": money(v["total"], cur)}
+        if v["refunds"]:
+            item["refunds"] = round(v["refunds"], 2)
+            item["readable"] += f" after {money(v['refunds'], cur)} of refunds"
+        items.append(item)
     if by in {"month", "year", "day"}:
         items.sort(key=lambda x: x[by])
     else:
@@ -179,6 +222,20 @@ def q_categories(txns, args) -> dict:
 
 ANALYSIS_VIEWS = {"recurring", "fees", "budgets", "goals", "debt", "tax", "anomalies", "duplicates",
                   "health", "forecast", "summary", "insights"}
+
+
+# Filters that analysis views honour (they also take period and currency).
+# Others would silently change nothing, so they are refused with a pointer.
+ANALYSIS_UNSUPPORTED = ("merchant", "category", "text", "direction", "min", "max")
+
+
+def account_filter(txns: list, statements: list, account: str):
+    """Rows and statements of the accounts whose label contains `account`."""
+    low = account.lower()
+    rows = [t for t in txns if low in t["account_label"].lower()]
+    keys = {t["account"] for t in rows}
+    stmts = [s for s in statements if s.get("account") in keys]
+    return rows, stmts
 
 
 def analysis_view(a: dict, view: str):

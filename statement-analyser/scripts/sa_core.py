@@ -321,6 +321,10 @@ def categorise(desc: str, merchant: str, direction: str):
     """Keyword categorisation. Returns a category name."""
     hay = f"{desc} {merchant}".lower()
     if direction == "credit":
+        if REFUND.search(hay):
+            # Money back goes to the category it came from (Shopping for an
+            # Amazon refund), so it reads as a refund, not as income.
+            return refund_category(desc, merchant)
         if any(re.search(p, hay) for p in CREDIT_INCOME):
             return "Income"
         for cat in ("Card Payment", "Self Transfer"):

@@ -25,7 +25,7 @@ merchants first, then US, UK, EU, UAE and Singapore ones. Rules the user saves (
 | Self Transfer | Between the user's own accounts: "to self", sweep in/out, own account |
 | Cash | ATM withdrawals |
 | Fees & Charges | Late payment fee, finance charges, interest debited, forex markup, GST/IGST on fees, minimum-balance penalty, annual fee, SMS charges, bounce charges |
-| Income | Salary, interest credit, dividends, refunds, cashback, reversals (credits only) |
+| Income | Salary, interest credit, dividends, bonus, pension (credits only). Refunds, reversals and cashback are not income: they take the category of what was refunded (an Amazon refund is Shopping) and reduce it |
 | Card Payment | Payment received on a card, or a bank debit paying a card bill |
 | Other | Anything that doesn't fit |
 

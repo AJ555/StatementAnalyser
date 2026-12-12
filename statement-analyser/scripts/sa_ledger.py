@@ -22,7 +22,7 @@ from xml.etree import ElementTree as ET
 
 from sa_core import (CATEGORIES, categorise, derive_merchant, excel_serial_to_date,
                      guess_date_order, last4, mask_digits, parse_date, parse_number,
-                     rule_matches)
+                     REFUND, refund_category, rule_matches)
 
 LEDGER_VERSION = 2
 
@@ -157,6 +157,8 @@ def assign_category(t: dict, rules: list, statement_category=None):
         if rule_matches(r, hay) and (not r.get("direction") or r["direction"] == t["direction"]):
             return r["category"], "rule", r.get("merchant") or t["merchant"]
     if statement_category in CATEGORIES:
+        if statement_category == "Income" and t["direction"] == "credit" and REFUND.search(hay):
+            return refund_category(t["description"], t["merchant"]), "statement", t["merchant"]
         return statement_category, "statement", t["merchant"]
     return categorise(t["description"], t["merchant"], t["direction"]), "keyword", t["merchant"]
 
