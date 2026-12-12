@@ -439,6 +439,14 @@ class StoryTests(TempLedger):
         page = (out_dir / "report.html").read_text(encoding="utf-8")
         self.assertIn('class="mchart-narrow"', page)
         self.assertIn('{ArrowUp:-1,ArrowDown:1,ArrowLeft:-7,ArrowRight:7}', page)
+        # round four: snapshot line, one unit on the axis, theme-neutral caption, rows scroll into view
+        self.assertIn("Snapshot made", page)
+        self.assertIn(">0.5L<", page)
+        self.assertNotIn(">50k<", page)
+        self.assertIn("Stronger colour means a bigger spending day", page)
+        self.cli("report", "--out", self.tmp / "r2", "--format", "md")
+        self.assertIn("Snapshot made", (self.tmp / "r2" / "report.md").read_text(encoding="utf-8"))
+        self.assertIn("function showRows()", (self.ledger / "dashboard.html").read_text(encoding="utf-8"))
 
 
 def make_xlsx(path: Path, rows):

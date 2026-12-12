@@ -145,7 +145,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:var(--o
 .mcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;height:100%;justify-content:flex-end;
 background:none;border:0;padding:0;border-radius:6px}
 .mcol .bar{width:100%;max-width:46px;background:var(--series);border-radius:4px 4px 0 0;min-height:2px}
-.mcol .lab{font-size:11.5px;color:var(--muted)}.mcol .val{font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.mcol .lab{font-size:12.5px;color:var(--muted)}.mcol .val{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
 .mcol.sel .bar{background:var(--accent);outline:2px solid var(--accent);outline-offset:2px}.mcol.dim .bar{opacity:.35}
 .hbars{display:flex;flex-direction:column;gap:5px}
 .hrow{display:grid;grid-template-columns:minmax(90px,140px) 1fr auto;gap:8px;align-items:center;background:none;border:0;padding:2px 4px;border-radius:6px;text-align:left}
@@ -162,7 +162,7 @@ th{font-size:12px;color:var(--muted);font-weight:550;white-space:nowrap}
 th button{border:0;background:none;padding:0;color:inherit;font-weight:inherit}
 tbody tr{cursor:pointer}tbody tr:hover{background:var(--surface-2)}tr.hl{background:var(--hl)}
 td.desc{max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:999px;padding:0 7px;margin-left:4px;color:var(--muted);white-space:nowrap}
+.tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:0 7px;margin-left:4px;color:var(--muted);white-space:nowrap}
 .tag.warn{color:var(--warn);border-color:currentColor}.tag.bad{color:var(--bad);border-color:currentColor}.tag.good{color:var(--good);border-color:currentColor}
 .in{color:var(--good)}
 .list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
@@ -289,6 +289,9 @@ const dupIds = new Set();(A.duplicates||[]).forEach(x=>(x.ids||[]).forEach(i=>du
 function fillSelect(sel,opts,all){sel.replaceChildren(el("option",{value:""},all),...opts.map(o=>el("option",{value:o},o)));}
 function monthName(m){const [y,mo]=m.split("-");return new Date(+y,+mo-1,1).toLocaleString("en",{month:"short"})+" "+y.slice(2);}
 
+function showRows(){tab("explore");render();const t=$("tcount");if(!t)return;  // bring the table into view, phones included
+  const smooth=!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
+  requestAnimationFrame(()=>t.scrollIntoView({behavior:smooth?"smooth":"auto",block:"start"}));}
 function renderAnswer(){const f=D.focus,box=$("answer");box.replaceChildren();if(!f)return;
   const c=el("div",{class:"card answer"});
   c.append(el("div",{class:"small muted",text:"Latest answer from your chat"+(f.at?" · "+f.at.replace("T"," "):"")}));
@@ -297,7 +300,7 @@ function renderAnswer(){const f=D.focus,box=$("answer");box.replaceChildren();if
   if(f.figure&&f.figure.detail)c.append(el("div",{class:"small muted",text:f.figure.detail}));
   if(f.note)c.append(el("p",{class:"note",text:f.note}));
   const row=el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"});
-  row.append(el("button",{text:"Show the rows behind this",onclick:()=>{S=fromFocus(f);hl=new Set(f.highlight||[]);tab("explore");render();}}));
+  row.append(el("button",{text:"Show the rows behind this",onclick:()=>{S=fromFocus(f);hl=new Set(f.highlight||[]);showRows();}}));
   if(f.command)row.append(el("span",{class:"cmd small",text:f.command,style:"align-self:center"}));
   c.append(row);box.append(c);}
 
@@ -430,7 +433,7 @@ function renderWatch(){const box=$("watch");const C=[];
 function renderNotes(){const box=$("notes");const N=(D.notes||[]).slice().reverse();
   if(!N.length){box.replaceChildren(el("li",{class:"muted small",text:"Nothing pinned yet. Ask a question in your chat and Claude will pin the answer here."}));return;}
   box.replaceChildren(...N.map(n=>el("li",{},el("div",{class:"small muted",text:(n.at||"").replace("T"," ")}),
-    el("button",{text:n.title||"Answer",onclick:()=>{S=fromFocus(n);hl=new Set(n.highlight||[]);tab("explore");render();}}),
+    el("button",{text:n.title||"Answer",onclick:()=>{S=fromFocus(n);hl=new Set(n.highlight||[]);showRows();}}),
     n.figure&&n.figure.readable?el("div",{style:"font-weight:600",text:n.figure.readable}):null,n.note?el("div",{class:"small",style:"white-space:pre-wrap",text:n.note}):null)));}
 
 // ---------------- tabs & wiring ----------------

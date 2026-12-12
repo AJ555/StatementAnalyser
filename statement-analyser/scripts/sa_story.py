@@ -276,7 +276,7 @@ STORY_HTML = r"""
 <div class="story" id="story">
 <section id="st-hero"></section>
 <section aria-labelledby="st-cal-h"><h2 id="st-cal-h">Every day, at a glance</h2>
-<p class="sub" id="st-cal-sub">Brighter squares are bigger spending days. Tap one, or use the arrow keys.</p>
+<p class="sub" id="st-cal-sub">Stronger colour means a bigger spending day. Tap one, or use the arrow keys.</p>
 <div class="cal-wrap"><div class="cal-scroll"><div class="cal" id="st-cal" role="group" aria-label="Daily spending calendar"></div>
 <div class="legend" aria-hidden="true">Less <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> More</div></div>
 <div class="panel" id="st-day" aria-live="polite"></div></div></section>
@@ -322,13 +322,14 @@ for(let r=0;r<7;r++){kids.push(el("div",{class:"lab",text:names[r]}));
 // one Tab stop; arrows move by day (up/down) and week (left/right), Home/End jump to the ends
 const order=Object.keys(btns).sort();
 cal.addEventListener("keydown",ev=>{const step={ArrowUp:-1,ArrowDown:1,ArrowLeft:-7,ArrowRight:7}[ev.key];
- let k=null;if(step){const d=new Date(sel+"T00:00:00Z");k=new Date(d.getTime()+step*DAY).toISOString().slice(0,10);}
+ const from=Object.keys(btns).find(x=>btns[x]===document.activeElement)||sel;  // the focused square, else the selected day
+ let k=null;if(step){const d=new Date(from+"T00:00:00Z");k=new Date(d.getTime()+step*DAY).toISOString().slice(0,10);}
  else if(ev.key==="Home")k=order[0];else if(ev.key==="End")k=order[order.length-1];else return;
  ev.preventDefault();if(!btns[k])return;pick(k);btns[k].focus();});
 cal.replaceChildren(...kids);
 const sc=cal.parentElement;
 requestAnimationFrame(()=>{sc.scrollLeft=sc.scrollWidth;});  // open on the latest weeks; snapping keeps whole columns
-if(C.trimmed)$("st-cal-sub").textContent="The last six months. Brighter squares are bigger spending days. Tap one, or use the arrow keys.";
+if(C.trimmed)$("st-cal-sub").textContent="The last six months. Stronger colour means a bigger spending day. Tap one, or use the arrow keys.";
 function pick(k){if(btns[sel]){btns[sel].setAttribute("aria-pressed","false");btns[sel].tabIndex=-1;}sel=k;
  if(btns[k]){btns[k].setAttribute("aria-pressed","true");btns[k].tabIndex=0;}
  const D=SD.days[k];const p=$("st-day");
@@ -361,7 +362,7 @@ function calc(){let m=0;W.sliders.forEach(sl=>{m+=sl.monthly*state[sl.id]/100;})
  out.children[1].replaceChildren(whole(m*12)+" ",el("span",{class:"per",text:"a year"}));
  let line=whole(m)+" a month";const T=W.target;
  if(T&&T.remaining>0){const perDay=x=>x/30.44,base=new Date(W.asOf+"T00:00:00Z").getTime();
-  const daysNow=T.pool>0?T.remaining/perDay(T.pool):Infinity,daysThen=(T.pool+m)>0?T.remaining/perDay(T.pool+m):Infinity;
+  const daysNow=T.pool>0?Math.ceil(T.remaining/perDay(T.pool)):Infinity,daysThen=(T.pool+m)>0?Math.ceil(T.remaining/perDay(T.pool+m)):Infinity;
   line+=" · "+T.name+" funded by "+(isFinite(daysThen)?fmtDate(new Date(base+daysThen*DAY)):"not at this rate");
   const gain=isFinite(daysNow)&&isFinite(daysThen)?sooner(daysNow-daysThen):"";if(gain)line+=" ("+gain+")";
   if(T.by)line+=", target "+fmtDate(new Date(T.by+"T00:00:00Z"));}

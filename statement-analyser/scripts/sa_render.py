@@ -155,7 +155,10 @@ def render_markdown(a: dict, problems: list) -> str:
         L.append("\n## Data checks\n")
         for p in problems:
             L.append(f"- {p}")
-    L.append(f"\n---\n_{DISCLAIMER}_")
+    from datetime import datetime
+    now = datetime.now()
+    L.append(f"\n---\n_Snapshot made {now.day} {now.strftime('%b %Y, %H:%M')}; fixes and new statements show up on the "
+             f"live dashboard, or run the report again. {DISCLAIMER}_")
     return "\n".join(L) + "\n"
 
 
@@ -185,7 +188,8 @@ DETAIL_CSS = r"""
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg)}
 .page{max-width:1040px;margin:0 auto;padding:28px 22px 80px;display:flex;flex-direction:column;gap:76px}
-.topbar{display:flex;justify-content:flex-end;margin-bottom:-48px}
+.topbar{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:space-between;align-items:center;margin-bottom:-48px}
+.snap{font-size:12.5px;color:var(--muted);max-width:620px}
 .story .bars{display:flex;flex-direction:column;gap:4px}
 .story details.cat{border-radius:12px}
 .story details.cat[open]{background:var(--surface)}
@@ -266,11 +270,13 @@ def _month_svg(months: list, cur: str, W: int = 640, H: int = 230, cls: str = "m
     nice = next(s * step for s in (1, 2, 2.5, 5, 10) if s * step * 4 >= vmax)
     band = pw / len(months)
     bw = min(22, band / 2 - 4)
+    lakh = cur == "INR" and nice * 4 >= 1e5  # once the axis reaches 1L, every tick is in lakh (0.5L, not 50k)
+    tick = (lambda v: "0" if not v else f"{v / 1e5:.2f}".rstrip("0").rstrip(".") + "L") if lakh else (lambda v: _short(v, cur))
     out = [f'<svg class="{cls}" viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="Spending and money in by month">']
     for i in range(5):
         y = top + ph - ph * i / 4
         out.append(f'<line class="grid" x1="{left}" x2="{W - 8}" y1="{y:.1f}" y2="{y:.1f}"/>'
-                   f'<text x="{left - 8}" y="{y + 4:.1f}" text-anchor="end">{_short(nice * i, cur)}</text>')
+                   f'<text x="{left - 8}" y="{y + 4:.1f}" text-anchor="end">{tick(nice * i)}</text>')
     for i, m in enumerate(months):
         cx = left + band * i + band / 2
         hs, hi = ph * max(m["spend"], 0) / (nice * 4), ph * m["income"] / (nice * 4)
@@ -292,6 +298,9 @@ def render_html(a: dict, problems: list, txns=None) -> str:
                           story_json)
 
     cur, e = a["currency"], html.escape
+    from datetime import datetime
+    now = datetime.now()
+    made = f"{now.day} {now.strftime('%b %Y, %H:%M')}"
     m = lambda x: e(money(x, cur))
     txns = [t for t in (txns or []) if t["currency"] == cur]
     by_cat_merchant = {}
@@ -344,7 +353,7 @@ def render_html(a: dict, problems: list, txns=None) -> str:
         cards.append('<div class="card"><h3>Cards</h3>' + _rows(["Card", "Total due", "Minimum", "Due"],
                      [[e(c["account"] or ""), m(c["total_due"]) if c.get("total_due") is not None else "—",
                        m(c["minimum_due"]) if c.get("minimum_due") is not None else "—", e(c.get("due_date") or "—")]
-                      for c in debt["cards"]], numeric=(1, 2)) + "</div>")
+                      for c in debt["cards"]], numeric=(1, 2), nowrap=(0, 3)) + "</div>")
     tax = a.get("tax")
     if tax and tax["items"]:
         cards.append(f'<div class="card"><h3>Tax checklist ({e(tax["financial_year"])})</h3>' + _rows(["Section", "What", "Paid"],
@@ -365,7 +374,9 @@ def render_html(a: dict, problems: list, txns=None) -> str:
             f"<script>{THEME_HEAD_JS}</script>"
             f"<title>Money report · {e(a['period']['from'])} to {e(a['period']['to'])}</title>"
             f"<style>{STORY_CSS}{DETAIL_CSS}</style></head><body><main class=\"page\">"
-            f"<div class=\"topbar\">{THEME_TOGGLE_HTML}</div>"
+            f"<div class=\"topbar\"><p class=\"snap\">Snapshot made {e(made)} from {len(txns)} transactions. "
+            "Fixes and new statements show up on the live dashboard, or run the report again.</p>"
+            f"{THEME_TOGGLE_HTML}</div>"
             f"<noscript><p style=\"color:var(--text)\">Turn on JavaScript to see the calendar and what-if tools; the details below work without it.</p></noscript>"
             f"{STORY_HTML}{details}</main>"
             f"<script id=\"story-data\" type=\"application/json\">{story_json(a, txns)}</script>"
