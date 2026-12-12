@@ -70,6 +70,7 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(str(parse_date("10/03/2026", "mdy")), "2026-10-03")
         self.assertEqual(mask_digits("card 4111 1111 1111 1234"), "card XXXX1234")
         self.assertEqual(derive_merchant("LIC PREMIUM POLICY"), "LIC Premium Policy")
+        self.assertEqual(derive_merchant("AMAZON REFUND REVERSAL"), "Amazon")  # refunds fold into the merchant
 
 
 class ImportTests(TempLedger):
@@ -394,6 +395,30 @@ class StoryTests(TempLedger):
         self.assertIn('id="tab-story"', page)
         self.assertIn('["story","Story"]', page)
         self.assertIn("renderStory(D.story,money)", page)
+
+    def test_round_two_fixes(self):
+        sd = self.data()
+        self.assertIn("₹80,083", " ".join(sd["lines"]))          # rounded, not cut off at ₹80,082
+        _, rec = self.cli("ask", "recurring")
+        bescom = [r for r in rec if r["category"] == "Utilities" and "Bescom" in r["merchant"].title()]
+        self.assertTrue(bescom and all("price_change" not in r for r in bescom))  # metered bills aren't price changes
+        _, food = self.cli("ask", "total", "--category", "food", "--month", "2026-12")
+        self.assertEqual(food["readable"], "₹3,585.00")          # a spending category stays a spending figure
+        _, inc = self.cli("ask", "total", "--category", "income")
+        self.assertTrue(inc["readable"].startswith("money out"))  # a non-spending category shows both directions
+
+    def test_theme_toggle_on_both_pages(self):
+        out_dir = self.tmp / "r"
+        self.cli("report", "--out", out_dir, "--format", "html")
+        self.cli("view")
+        for page in ((out_dir / "report.html"), (self.ledger / "dashboard.html")):
+            text = page.read_text(encoding="utf-8")
+            for needle in ('id="theme-toggle"', 'localStorage.getItem("sa-theme")', ':root[data-theme="light"]',
+                           ':root[data-theme="dark"]'):
+                self.assertIn(needle, text, f"{page.name}: {needle}")
+        dash = (self.ledger / "dashboard.html").read_text(encoding="utf-8")
+        self.assertIn("tab(startTab)", dash)      # opens on Story unless the viewer was elsewhere
+        self.assertIn("function flushQ()", dash)  # search isn't lost when another filter changes
 
 
 def make_xlsx(path: Path, rows):

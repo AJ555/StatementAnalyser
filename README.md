@@ -28,7 +28,7 @@ It's pure Python standard library: no API keys, no cloud, no data leaves your co
 | **Financial health** | Savings rate, emergency-fund months, fee share, discretionary share |
 | **Tax checklist (India)** | Possible 80C, 80D, 80CCD(1B), 24(b), HRA/80GG, 80E, 80G, 80TTA items for the financial year |
 | **Live dashboard** | An interactive page (`finance-ledger/dashboard.html`) the agent keeps in step with the chat: it pins each answer with the rows behind it, refreshes after every import or fix, and lets you filter, drill in and copy "Ask Claude" prompts back into the chat |
-| **Your money as a story** | `report.html` opens with a plain-language headline, a daily spending calendar you can tap, "worth fixing" cards, and what-if sliders that show how much a change saves and how much sooner your goal is funded. Works offline, on a phone too |
+| **Your money as a story** | `report.html` opens with a plain-language headline, a daily spending calendar you can tap, "worth fixing" cards, and what-if sliders that show how much a change saves and how much sooner your goal is funded. Works offline, on a phone too, in light or dark |
 | **Reports** | Markdown, the interactive HTML story, JSON, CSV for Excel or Sheets |
 | **Learns from you** | Tell it "payments to Ramesh are rent" once; it saves a rule for every future statement |
 

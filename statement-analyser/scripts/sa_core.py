@@ -139,6 +139,7 @@ GENERIC_TOKENS = {
     "ach", "nach", "bil", "bill", "onl", "online", "ref", "to", "from", "by",
     "the", "ltd", "pvt", "private", "limited", "india", "in", "www", "com",
     "co", "inc", "llc", "mb", "ib", "si", "autopay", "mandate", "xxxx",
+    "refund", "reversal", "reversed", "rev", "cashback", "chargeback", "rfnd",
     "subscription", "trip", "tickets", "internet", "membership", "order",
     "charges", "withdrawal", "payments", "services", "systems", "sq", "tst",
     "bangalore", "bengaluru", "mumbai", "delhi", "new", "chennai", "hyderabad",

@@ -5,7 +5,7 @@ license: MIT
 compatibility: Needs Python 3.8+ (standard library only). Runs offline; no API keys.
 metadata:
   author: Ajayveer Singh Pasricha
-  version: "2.2.0"
+  version: "2.3.0"
   tags: personal-finance, bank-statement, credit-card, budgeting, expense-tracker, india, upi
 ---
 
@@ -87,7 +87,8 @@ categories, months, recurring). `report.html` is an interactive story that opens
 browser, offline: a plain-language headline ("₹1.7 lakh went out. ₹3.6 lakh came in."),
 a daily spending calendar the user taps for each day's payments, "Worth fixing" cards,
 what-if sliders that show how much a change saves and how much sooner a goal is funded,
-goal rings, then the full details. It covers totals, categories,
+goal rings, then the full details. It follows the system's light or dark setting, and a
+button at the top switches theme (remembered in the browser). It covers totals, categories,
 monthly trend, top merchants, recurring payments with next dates and price changes, fees
 by type, card dues and interest, EMIs, budgets, goals, forecast, health indicators,
 unusual and duplicate charges, an Indian tax checklist (INR only), and ranked savings

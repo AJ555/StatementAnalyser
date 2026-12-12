@@ -55,7 +55,7 @@ def filter_txns(txns: list, args, start=None, end=None) -> list:
     if start is None and end is None:
         start, end = period_bounds(args)
     cats = [c.strip().lower() for c in (args.category or "").split(",") if c.strip()]
-    explicit = bool(cats) or bool(args.direction) or args.all
+    explicit = is_explicit(args)
     terms = merchant_terms(args.merchant)
     out = []
     for t in txns:
@@ -99,8 +99,17 @@ def _cur(rows, args) -> str:
     return rows[0]["currency"] if rows else "INR"
 
 
+def is_explicit(args) -> bool:
+    """All directions only when asked: --direction, --all, or a category that isn't spending
+    (Income, Investments, Card Payment, Self Transfer). A spending category stays net spend."""
+    if args.direction or args.all:
+        return True
+    cats = [c.strip().lower() for c in (args.category or "").split(",") if c.strip()]
+    return any(n.lower() == c or n.lower().startswith(c) for c in cats for n in NON_SPEND)
+
+
 def scope_note(args) -> str:
-    if args.category or args.direction or args.all:
+    if is_explicit(args):
         return ("rows matching the filters, all directions; net_flow is money in minus money out, "
                 "net_spend counts only the spending rows among them (debits that are spending, minus refunds)")
     return "spending only (debits that are spending, minus refunds); card bill payments, transfers to self, investments and income are left out"
@@ -110,7 +119,7 @@ def q_total(txns, args) -> dict:
     rows = filter_txns(txns, args)
     res = _sum(rows)
     cur = _cur(rows, args)
-    explicit = args.category or args.direction or args.all
+    explicit = is_explicit(args)
     readable = (f"money out {money(res['money_out'], cur)}, money in {money(res['money_in'], cur)}"
                 if explicit else money(res["net_spend"], cur))
     res.update(currency=cur, scope=scope_note(args), readable=readable)

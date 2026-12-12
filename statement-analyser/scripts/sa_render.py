@@ -183,31 +183,35 @@ def _short(v: float, cur: str = "") -> str:
 
 DETAIL_CSS = r"""
 *{box-sizing:border-box}
-html{background:#0e0f12}
-body{margin:0;background:#0e0f12}
-.page{max-width:1040px;margin:0 auto;padding:56px 22px 80px;display:flex;flex-direction:column;gap:76px}
-.page>.story+.story{margin-top:0}
+html,body{margin:0;background:var(--bg)}
+.page{max-width:1040px;margin:0 auto;padding:28px 22px 80px;display:flex;flex-direction:column;gap:76px}
+.topbar{display:flex;justify-content:flex-end;margin-bottom:-48px}
 .story .bars{display:flex;flex-direction:column;gap:4px}
 .story details.cat{border-radius:12px}
 .story details.cat[open]{background:var(--surface)}
-.story details.cat summary{list-style:none;display:grid;grid-template-columns:minmax(110px,170px) 1fr auto auto;gap:14px;align-items:center;
+.story details.cat summary{list-style:none;display:grid;grid-template-columns:minmax(110px,170px) minmax(60px,1fr) 8.5em 3em;gap:14px;align-items:center;
  padding:10px 12px;border-radius:12px;cursor:pointer;min-height:44px}
 .story details.cat summary::-webkit-details-marker{display:none}
 .story details.cat summary:hover{background:var(--surface-2)}
-.story .track{height:14px;background:#1d1f25;border-radius:4px;overflow:hidden}
-.story .fill{display:block;height:100%;background:var(--accent);border-radius:0 4px 4px 0}
+.story .track{height:14px;background:var(--c0);border-radius:4px;overflow:hidden}
+.story .fill{display:block;height:100%;background:var(--accent-fill);border-radius:0 4px 4px 0}
 .story .num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .story .pct{color:var(--muted);min-width:42px}
 .story details.cat ul{list-style:none;margin:0;padding:4px 12px 14px;display:flex;flex-direction:column;gap:6px}
-.story details.cat li{display:flex;justify-content:space-between;gap:12px;color:#cbc6ba;font-size:15px}
+.story details.cat li{display:flex;justify-content:space-between;gap:12px;color:var(--text-2);font-size:15px}
 .story .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
-.story .card{border:1px solid var(--line);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.story .card{border:1px solid var(--line);background:var(--surface);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .story .card h3{margin:0;font-size:17px}
 .story .card.wide{grid-column:1/-1}
-.story .scroll{overflow-x:auto}
+/* scroll boxes show a shadow on the side that has more to see */
+.story .scroll{overflow-x:auto;background:linear-gradient(to right,var(--surface) 30%,transparent) left/28px 100% no-repeat local,
+ linear-gradient(to left,var(--surface) 30%,transparent) right/28px 100% no-repeat local,
+ radial-gradient(farthest-side at 0 50%,rgba(0,0,0,.28),transparent) left/12px 100% no-repeat scroll,
+ radial-gradient(farthest-side at 100% 50%,rgba(0,0,0,.28),transparent) right/12px 100% no-repeat scroll}
 .story table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px}
 .story th{font-weight:500;color:var(--muted);font-size:12.5px;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
-.story td{padding:10px;border-bottom:1px solid #1f2127;vertical-align:top}
+.story td{padding:10px;border-bottom:1px solid var(--line-2);vertical-align:top}
+.story td.num,.story td.nw{white-space:nowrap}
 .story tbody tr:last-child td{border-bottom:0}
 .story .tag{font-size:12.5px;font-weight:600;white-space:nowrap}
 .story .t-good,.story .t-ok,.story .t-on-track,.story .t-reached{color:var(--good)}
@@ -215,11 +219,20 @@ body{margin:0;background:#0e0f12}
 .story .t-act,.story .t-over,.story .t-off-track{color:var(--bad)}
 .story .t-unknown{color:var(--muted)}
 .story .mbars svg text{fill:var(--muted);font-size:12px}
+.story .mbars .grid{stroke:var(--line)}.story .mbars .b1{fill:var(--accent-fill)}.story .mbars .b2{fill:var(--in)}
 .story .key{display:flex;gap:16px;font-size:13px;color:var(--muted)}
 .story .key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
-.story .key .k1::before{background:var(--accent)}.story .key .k2::before{background:var(--in)}
+.story .key .k1::before{background:var(--accent-fill)}.story .key .k2::before{background:var(--in)}
 .story .note{font-size:13px;color:var(--muted);margin:0}
 .story footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:18px}
+@media (max-width:600px){
+ .page{gap:60px;padding-top:20px}.topbar{margin-bottom:-36px}
+ .story details.cat summary{grid-template-columns:1fr 8.5em 3em;row-gap:6px}
+ .story details.cat summary .track{grid-column:1/-1;grid-row:2}
+ .story .mbars svg text{font-size:26px}
+ .story .scroll table{min-width:560px}
+ .story .card.wide .scroll table{min-width:720px}
+}
 """
 
 
@@ -227,11 +240,17 @@ def _tag(status: str) -> str:
     return f'<span class="tag t-{status.replace(" ", "-")}">{STATUS_WORD.get(status, status)}</span>'
 
 
-def _rows(headers, rows, numeric=()):
+def _rows(headers, rows, numeric=(), nowrap=()):
+    cls = lambda i: " class=num" if i in numeric else (" class=nw" if i in nowrap else "")
     th = "".join(f'<th scope="col"{" class=num" if i in numeric else ""}>{html.escape(h)}</th>' for i, h in enumerate(headers))
-    body = "".join("<tr>" + "".join(f'<td{" class=num" if i in numeric else ""}>{c}</td>' for i, c in enumerate(r)) + "</tr>"
-                   for r in rows)
+    body = "".join("<tr>" + "".join(f'<td{cls(i)}>{c}</td>' for i, c in enumerate(r)) + "</tr>" for r in rows)
     return f'<div class="scroll"><table><thead><tr>{th}</tr></thead><tbody>{body}</tbody></table></div>'
+
+
+def _mon(ym: str) -> str:
+    """'2026-10' -> 'Oct 26'."""
+    y, mo = ym.split("-")
+    return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][int(mo) - 1] + " " + y[2:]
 
 
 def _month_svg(months: list, cur: str) -> str:
@@ -247,7 +266,7 @@ def _month_svg(months: list, cur: str) -> str:
     out = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="Spending and money in by month">']
     for i in range(5):
         y = top + ph - ph * i / 4
-        out.append(f'<line x1="{left}" x2="{W - 8}" y1="{y:.1f}" y2="{y:.1f}" stroke="#24262c"/>'
+        out.append(f'<line class="grid" x1="{left}" x2="{W - 8}" y1="{y:.1f}" y2="{y:.1f}"/>'
                    f'<text x="{left - 8}" y="{y + 4:.1f}" text-anchor="end">{_short(nice * i, cur)}</text>')
     for i, m in enumerate(months):
         cx = left + band * i + band / 2
@@ -256,16 +275,17 @@ def _month_svg(months: list, cur: str) -> str:
         tip = html.escape(f"{m['month']}{'' if m['complete'] else ' (partial)'}: spent {money(m['spend'], cur)}, "
                           f"money in {money(m['income'], cur)}")
         out.append(f'<g><title>{tip}</title>'
-                   + _rounded_bar(cx - bw - 1, base - hs, bw, hs, cls="b1").replace('class="b1"', 'fill="#f5b54a"')
-                   + _rounded_bar(cx + 1, base - hi, bw, hi, cls="b2").replace('class="b2"', 'fill="#7aa7ff"')
-                   + f'<text x="{cx:.1f}" y="{H - 6}" text-anchor="middle">{m["month"]}{"" if m["complete"] else "*"}</text></g>')
+                   + _rounded_bar(cx - bw - 1, base - hs, bw, hs, cls="b1")
+                   + _rounded_bar(cx + 1, base - hi, bw, hi, cls="b2")
+                   + f'<text x="{cx:.1f}" y="{H - 6}" text-anchor="middle">{_mon(m["month"])}{"" if m["complete"] else "*"}</text></g>')
     out.append("</svg>")
     return "".join(out)
 
 
 def render_html(a: dict, problems: list, txns=None) -> str:
     from sa_analysis import is_refund, is_spend, signed_spend, spend_cat
-    from sa_story import STORY_CSS, STORY_HTML, STORY_JS, story_json
+    from sa_story import (STORY_CSS, STORY_HTML, STORY_JS, THEME_HEAD_JS, THEME_TOGGLE_HTML, THEME_TOGGLE_JS,
+                          story_json)
 
     cur, e = a["currency"], html.escape
     m = lambda x: e(money(x, cur))
@@ -306,7 +326,7 @@ def render_html(a: dict, problems: list, txns=None) -> str:
                                          "also on " + ", ".join(r["also_on"]) if r.get("also_on") else "",
                                          r["status"] if r["status"] != "active" else ""])))] for r in a["recurring"]]
         cards.append('<div class="card wide"><h3>Recurring payments</h3>'
-                     + _rows(["Merchant", "How often", "Per month", "Next", "Notes"], rr, numeric=(2,)) + "</div>")
+                     + _rows(["Merchant", "How often", "Per month", "Next", "Notes"], rr, numeric=(2,), nowrap=(1, 3)) + "</div>")
     if a["budgets"]:
         cards.append('<div class="card"><h3>Budgets</h3>' + _rows(["Category", "Spent", "Budget", "Status"],
                      [[e(b["category"]), m(b["spent"]), m(b["limit"]), _tag(b["status"])] for b in a["budgets"]], numeric=(1, 2)) + "</div>")
@@ -314,7 +334,7 @@ def render_html(a: dict, problems: list, txns=None) -> str:
                  [[e(h["metric"]), e(h["display"]), _tag(h["status"])] for h in a["health"]]) + "</div>")
     if a["fees"]["items"]:
         cards.append(f'<div class="card wide"><h3>Fees and charges: {m(a["fees"]["total"])}</h3>' + _rows(["Date", "What", "Amount"],
-                     [[e(f["date"]), e(f["description"]), m(f["amount"])] for f in a["fees"]["items"]], numeric=(2,)) + "</div>")
+                     [[e(f["date"]), e(f["description"]), m(f["amount"])] for f in a["fees"]["items"]], numeric=(2,), nowrap=(0,)) + "</div>")
     debt = a["debt"]
     if debt["cards"]:
         cards.append('<div class="card"><h3>Cards</h3>' + _rows(["Card", "Total due", "Minimum", "Due"],
@@ -337,13 +357,15 @@ def render_html(a: dict, problems: list, txns=None) -> str:
                 "if(h)h=h.replace(/\\B(?=(\\d{2})+(?!\\d))/g,',')+',';return s+y+h+t+'.'+f;}"
                 "return s+y+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}")
     return ("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">"
-            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"color-scheme\" content=\"dark\">"
+            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"color-scheme\" content=\"dark light\">"
+            f"<script>{THEME_HEAD_JS}</script>"
             f"<title>Money report · {e(a['period']['from'])} to {e(a['period']['to'])}</title>"
             f"<style>{STORY_CSS}{DETAIL_CSS}</style></head><body><main class=\"page\">"
-            f"<noscript><p style=\"color:#ece9e2\">Turn on JavaScript to see the calendar and what-if tools; the details below work without it.</p></noscript>"
+            f"<div class=\"topbar\">{THEME_TOGGLE_HTML}</div>"
+            f"<noscript><p style=\"color:var(--text)\">Turn on JavaScript to see the calendar and what-if tools; the details below work without it.</p></noscript>"
             f"{STORY_HTML}{details}</main>"
             f"<script id=\"story-data\" type=\"application/json\">{story_json(a, txns)}</script>"
-            f"<script>{STORY_JS}\nrenderStory(JSON.parse(document.getElementById('story-data').textContent),{money_js});</script>"
+            f"<script>{THEME_TOGGLE_JS}{STORY_JS}\nrenderStory(JSON.parse(document.getElementById('story-data').textContent),{money_js});</script>"
             "</body></html>\n")
 
 

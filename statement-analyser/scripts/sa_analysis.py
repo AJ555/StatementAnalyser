@@ -137,7 +137,7 @@ def find_recurring(rows: list, as_of: date) -> list:
             if entry["cadence"] not in {"seen once", "irregular"} else None,
             "status": "active",
         }
-        if len(g) >= 2:
+        if len(g) >= 2 and cat != "Utilities":  # metered bills vary every month; that isn't a price change
             prev = g[-2]["amount"]
             if prev and abs(last["amount"] - prev) / prev > 0.05:
                 rec["price_change"] = {"from": prev, "to": last["amount"],

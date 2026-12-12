@@ -17,7 +17,8 @@ from pathlib import Path
 from sa_analysis import is_income, is_refund, is_spend, signed_spend, spend_cat
 from sa_core import CATEGORIES, mask_digits, money
 from sa_render import DISCLAIMER
-from sa_story import STORY_CSS, STORY_HTML, STORY_JS, story_data
+from sa_story import (STORY_CSS, STORY_HTML, STORY_JS, THEME_HEAD_JS, THEME_TOGGLE_HTML, THEME_TOGGLE_JS,
+                      story_data)
 
 STATE_FILE = "view-state.json"
 DEFAULT_NAME = "dashboard.html"
@@ -84,7 +85,10 @@ def build_page(a: dict, txns: list, state: dict, groups: dict, ledger_dir: Path)
         "story": story_data(a, txns),
     }
     blob = json.dumps(data, ensure_ascii=False, default=str).replace("</", "<\\/")
-    page = PAGE.replace("__STORY_CSS__", STORY_CSS).replace("__STORY_HTML__", STORY_HTML).replace("__STORY_JS__", STORY_JS)
+    # STORY_CSS carries the theme variables, so it goes first and the dashboard's own rules build on it.
+    page = (PAGE.replace("__THEME_VARS__", STORY_CSS).replace("__STORY_HTML__", STORY_HTML).replace("__STORY_JS__", STORY_JS)
+            .replace("__THEME_HEAD__", THEME_HEAD_JS).replace("__THEME_TOGGLE_JS__", THEME_TOGGLE_JS)
+            .replace("__THEME_TOGGLE__", THEME_TOGGLE_HTML))
     return page.replace("__DATA__", blob).replace("__TITLE__", html.escape("Money dashboard"))
 
 
@@ -104,10 +108,9 @@ PAGE = r"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>__TITLE__</title>
+<script>__THEME_HEAD__</script>
 <style>
-:root{color-scheme:dark;--bg:#0e0f12;--surface:#15161a;--surface-2:#1c1d22;--line:#2a2c33;--text:#ece9e2;--muted:#a8a397;
---accent:#f5b54a;--accent-soft:#1d1912;--series:#f5b54a;--series-2:#7aa7ff;--good:#7fc8a9;--warn:#e8945a;--bad:#ef7b6b;
---hl:#3a2f1a;--shadow:none;--serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif}
+__THEME_VARS__
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14.5px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .wrap{max-width:1120px;margin:0 auto;padding:24px 16px 48px}
@@ -118,13 +121,13 @@ h1{font-family:var(--serif);font-weight:500;font-size:30px;letter-spacing:-.01em
 button,select,input{font:inherit;color:inherit}
 button{cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 10px}
 button:hover{border-color:var(--accent)}button:focus-visible,select:focus-visible,input:focus-visible,tr:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-button.primary{background:var(--accent);border-color:var(--accent);color:#1a1408}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
 .answer{border-left:4px solid var(--accent);margin-bottom:16px}
 .answer .fig{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;margin:2px 0}
 .answer .note{white-space:pre-wrap;margin:6px 0 0}
 .cmd{font:12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--surface-2);border-radius:6px;padding:2px 6px;word-break:break-all}
-.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 16px;overflow-x:auto}
+.tabs{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--line);margin:4px 0 16px}
 .tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:8px 12px;color:var(--muted);white-space:nowrap}
 .tabs button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
 .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}
@@ -147,9 +150,12 @@ background:none;border:0;padding:0;border-radius:6px}
 .hbars{display:flex;flex-direction:column;gap:5px}
 .hrow{display:grid;grid-template-columns:minmax(90px,140px) 1fr auto;gap:8px;align-items:center;background:none;border:0;padding:2px 4px;border-radius:6px;text-align:left}
 .hrow:hover{background:var(--surface-2)}.hrow .track{height:10px;background:var(--surface-2);border-radius:5px;overflow:hidden}
-.hrow .fill{height:100%;background:var(--series);border-radius:5px}.hrow.sel{background:var(--accent-soft)}
+.hrow .fill{height:100%;background:var(--series);border-radius:5px}.hrow.sel{background:var(--accent-soft)}.hrow.dim{opacity:.5}
 .hrow .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tablewrap{overflow-x:auto}
+.tablewrap{overflow-x:auto;background:linear-gradient(to right,var(--surface) 30%,transparent) left/28px 100% no-repeat local,
+linear-gradient(to left,var(--surface) 30%,transparent) right/28px 100% no-repeat local,
+radial-gradient(farthest-side at 0 50%,rgba(0,0,0,.28),transparent) left/12px 100% no-repeat scroll,
+radial-gradient(farthest-side at 100% 50%,rgba(0,0,0,.28),transparent) right/12px 100% no-repeat scroll}
 table{width:100%;border-collapse:collapse}
 th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{font-size:12px;color:var(--muted);font-weight:550;white-space:nowrap}
@@ -175,10 +181,10 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 .notes li button{border:0;background:none;padding:0;text-align:left;color:var(--accent)}
 .empty{padding:24px;text-align:center;color:var(--muted)}
 footer{margin-top:28px;font-size:12.5px;color:var(--muted)}
-__STORY_CSS__</style></head>
+</style></head>
 <body><div class="wrap">
 <header><div><h1>Money dashboard</h1><div class="muted small" id="sub"></div></div>
-<div class="small muted" id="stamp"></div></header>
+<div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">__THEME_TOGGLE__<div class="small muted" id="stamp"></div></div></header>
 <section id="answer"></section>
 <nav class="tabs" role="tablist" id="tabs"></nav>
 <section id="tab-story" role="tabpanel">__STORY_HTML__</section>
@@ -224,6 +230,7 @@ __STORY_CSS__</style></head>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script id="data" type="application/json">__DATA__</script>
 <script>__STORY_JS__</script>
+<script>__THEME_TOGGLE_JS__</script>
 <script>
 (function(){
 "use strict";
@@ -251,9 +258,10 @@ function fromFocus(f){const st=Object.assign({},blank);if(!f||!f.filters)return 
   st.q=x.merchant||x.text||"";st.month=x.month||"";st.from=x.from||"";st.to=x.to||"";st.cat=x.category||"";st.acct=x.account||"";
   st.scope=x.direction||(x.all||x.category?"all":"spend");return st;}
 function readHash(){try{const h=decodeURIComponent(location.hash.slice(1));if(!h)return null;return JSON.parse(h);}catch(e){return null;}}
-function writeHash(){try{history.replaceState(null,"","#"+encodeURIComponent(JSON.stringify(Object.assign({stamp:D.focus&&D.focus.stamp||""},S))));}catch(e){}}
+let curTab="story",startTab="story";
+function writeHash(){try{history.replaceState(null,"","#"+encodeURIComponent(JSON.stringify(Object.assign({stamp:D.focus&&D.focus.stamp||"",tab:curTab},S))));}catch(e){}}
 (function init(){const h=readHash();const stamp=D.focus&&D.focus.stamp||"";
-  if(h&&h.stamp===stamp){Object.assign(S,blank,h);delete S.stamp;} else S=fromFocus(D.focus);
+  if(h&&h.stamp===stamp){Object.assign(S,blank,h);if(h.tab)startTab=h.tab;delete S.stamp;delete S.tab;} else S=fromFocus(D.focus);
   hl=new Set((D.focus&&D.focus.highlight)||[]);})();
 
 // ---------------- filtering (mirrors finance.py ask) ----------------
@@ -313,9 +321,9 @@ function months(){const box=$("months");const rows=D.txns.filter(t=>match(t,{per
       el("span",{class:"bar",style:"height:"+Math.max(2,Math.max(v,0)/max*110)+"px"}),el("span",{class:"lab",text:monthName(m)}));}));}
 
 function hbars(boxId,rows,keyf,onpick,selected,n){const by={};for(const t of rows){const k=keyf(t);by[k]=(by[k]||0)+value(t);}
-  const items=Object.entries(by).filter(([,v])=>Math.abs(v)>0.004).sort((a,b)=>b[1]-a[1]).slice(0,n||10);const max=Math.max(1,...items.map(i=>i[1]));
+  const items=Object.entries(by).filter(([,v])=>v>0.004).sort((a,b)=>b[1]-a[1]).slice(0,n||10);const max=Math.max(1,...items.map(i=>i[1]));
   const box=$(boxId);if(!items.length){box.replaceChildren(el("div",{class:"empty",text:"Nothing here for these filters."}));return;}
-  box.replaceChildren(...items.map(([k,v])=>el("button",{class:"hrow"+(selected===k?" sel":""),title:k+": "+money(v),onclick:()=>onpick(k)},
+  box.replaceChildren(...items.map(([k,v])=>el("button",{class:"hrow"+(selected===k?" sel":(selected?" dim":"")),title:k+": "+money(v),onclick:()=>onpick(k)},
     el("span",{class:"name",text:k}),el("span",{class:"track"},el("span",{class:"fill",style:"display:block;width:"+Math.max(0,v/max*100)+"%"})),
     el("span",{class:"num small",text:money(v)}))));}
 
@@ -376,7 +384,8 @@ function render(){shown=Math.max(shown,100);syncInputs();writeHash();chips();
   const rows=D.txns.filter(t=>match(t));const s=tiles(rows);months();
   hbars("cats",D.txns.filter(t=>match(t,{cat:true})),catOf,k=>{S.cat=S.cat===k?"":k;render();},S.cat,12);
   hbars("merchants",rows,t=>t.m,k=>{S.q=S.q===k?"":k;render();},S.q,8);viewPrompts(s);table(rows);}
-function syncInputs(){$("f-q").value=S.q;$("f-month").value=MONTHS.includes(S.month)?S.month:"";$("f-cat").value=S.cat;
+function syncInputs(){$("f-q").value=S.q;$("f-month").value=MONTHS.includes(S.month)?S.month:"";$("f-cat").value=D.categories.find(c=>c.toLowerCase()===S.cat.toLowerCase())||
+  D.categories.find(c=>S.cat&&c.toLowerCase().startsWith(S.cat.toLowerCase()))||"";
   $("f-acct").value=ACCTS.find(a=>a.toLowerCase().includes((S.acct||"\u0000").toLowerCase()))||"";$("f-scope").value=S.scope;}
 
 // ---------------- plan & watch tabs ----------------
@@ -426,14 +435,19 @@ function renderNotes(){const box=$("notes");const N=(D.notes||[]).slice().revers
 
 // ---------------- tabs & wiring ----------------
 const TABS=[["story","Story"],["explore","Explore"],["plan","Budgets & goals"],["watch","Subscriptions & alerts"],["notes","Chat answers"]];
-function tab(id){for(const [k] of TABS){$("tab-"+k).hidden=k!==id;const b=$("tb-"+k);b.setAttribute("aria-selected",String(k===id));}}
+function tab(id){if(!TABS.some(([k])=>k===id))id="story";curTab=id;for(const [k] of TABS){$("tab-"+k).hidden=k!==id;const b=$("tb-"+k);
+  b.setAttribute("aria-selected",String(k===id));b.tabIndex=k===id?0:-1;}writeHash();}
 $("tabs").replaceChildren(...TABS.map(([k,l])=>el("button",{id:"tb-"+k,role:"tab","aria-selected":"false",text:l+(k==="notes"&&D.notes.length?" ("+D.notes.length+")":""),onclick:()=>tab(k)})));
 fillSelect($("f-month"),MONTHS,"All months");fillSelect($("f-cat"),D.categories,"All categories");fillSelect($("f-acct"),ACCTS,"All accounts");
 let qt;$("f-q").addEventListener("input",e=>{clearTimeout(qt);qt=setTimeout(()=>{S.q=e.target.value;shown=100;render();},150);});
-$("f-month").addEventListener("change",e=>{S.month=e.target.value;S.from=S.to="";render();});
-$("f-cat").addEventListener("change",e=>{S.cat=e.target.value;render();});
-$("f-acct").addEventListener("change",e=>{S.acct=e.target.value;render();});
-$("f-scope").addEventListener("change",e=>{S.scope=e.target.value;render();});
+function flushQ(){clearTimeout(qt);S.q=$("f-q").value;}  // a search typed just before another filter isn't lost
+$("f-month").addEventListener("change",e=>{flushQ();S.month=e.target.value;S.from=S.to="";render();});
+$("f-cat").addEventListener("change",e=>{flushQ();S.cat=e.target.value;render();});
+$("f-acct").addEventListener("change",e=>{flushQ();S.acct=e.target.value;render();});
+$("f-scope").addEventListener("change",e=>{flushQ();S.scope=e.target.value;render();});
+$("tabs").addEventListener("keydown",e=>{const keys={ArrowRight:1,ArrowLeft:-1,Home:"first",End:"last"};if(!(e.key in keys))return;
+  e.preventDefault();const i=TABS.findIndex(([k])=>k===curTab);const k=keys[e.key];
+  const j=k==="first"?0:k==="last"?TABS.length-1:(i+k+TABS.length)%TABS.length;tab(TABS[j][0]);$("tb-"+TABS[j][0]).focus();});
 document.querySelectorAll("th button[data-sort]").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.sort;S.desc=S.sort===k?!S.desc:k!=="m";S.sort=k;render();}));
 $("more").addEventListener("click",()=>{shown+=200;table(D.txns.filter(t=>match(t)));});
 $("dlg").addEventListener("click",e=>{if(e.target===$("dlg"))$("dlg").close();});
@@ -441,7 +455,7 @@ const P=A.period||{};$("sub").textContent=(A.accounts||[]).join(" · ")+(P.from?
   ((A.other_currencies||[]).length?" · also holds "+A.other_currencies.join(", ")+" (not shown)":"");
 $("stamp").textContent="Updated "+D.generated.replace("T"," ")+" · reload after Claude changes the ledger";
 $("foot").textContent=D.disclaimer+" Everything on this page stays on your computer.";
-renderAnswer();renderPlan();renderWatch();renderNotes();render();renderStory(D.story,money);tab(D.focus&&readHash()?"explore":"story");
+renderAnswer();renderPlan();renderWatch();renderNotes();render();renderStory(D.story,money);tab(startTab);
 })();
 </script></body></html>
 """

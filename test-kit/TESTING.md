@@ -40,8 +40,10 @@ Expect:
 - Swiggy in October: **₹1,770** (₹950 bank + ₹820 card).
 - Card fees (`ask fees --account 9999`): **₹1,319.05**, card rows only.
 - `ask search refund` shows both Amazon refunds as **Shopping**, not Income.
-- `view` writes `/tmp/sa-demo/dashboard.html`. Open it: the top card says **₹1,770.00** for Swiggy in October, the Explore tab shows the 3 rows, "Clear all" shows **₹1,70,121.75**, typing `@food-delivery` and choosing 2026-10 shows **₹3,145.00**, and clicking a row opens its details with "Ask Claude" prompts. Works in light and dark mode and on a phone.
-- Open `/tmp/sa-demo/report/report.html` in a browser. It opens on "₹1.7 lakh went out. ₹3.6 lakh came in." The calendar starts on 9 Dec (Star Health ₹18,400); tapping 7 Dec shows two Swiggy ₹1,260 rows. "Worth fixing" leads with card interest ₹486.30. Moving the eating-out slider changes the yearly figure and the goal date. The dashboard's Story tab shows the same view. Check it on a phone width too.
+- `view` writes `/tmp/sa-demo/dashboard.html`. Open it: it opens on the **Story** tab (also when an answer is pinned); the top card says **₹1,770.00** for Swiggy in October, the Explore tab shows the 3 rows, "Clear all" shows **₹1,70,121.75**, typing `@food-delivery` and choosing 2026-10 shows **₹3,145.00**, and clicking a row opens its details with "Ask Claude" prompts. Left/right arrow keys move between tabs.
+- Open `/tmp/sa-demo/report/report.html` in a browser. It opens on "₹1.7 lakh went out. ₹3.6 lakh came in." The calendar starts on 9 Dec (Star Health ₹18,400); tapping 7 Dec shows two Swiggy ₹1,260 rows. "Worth fixing" leads with card interest ₹486.30. Moving the eating-out slider changes the yearly figure and the goal date. The goal sentence moves by days or weeks ("3 days sooner"). Calendar month labels sit on the week holding the 1st. The dashboard's Story tab shows the same view.
+- **Themes:** both pages follow the system's light or dark setting on first open; the "Light mode / Dark mode" button at the top switches, and the choice is remembered on reload.
+- **Phone width (390px):** nothing scrolls sideways except tables (with an edge shadow showing there's more), the 11-week calendar fits without scrolling, and category bars stay visible.
 
 Delete `/tmp/sa-demo` afterwards.
 
