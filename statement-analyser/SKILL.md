@@ -1,0 +1,139 @@
+---
+name: statement-analyser
+description: Personal finance analyst for bank and credit card statements (PDF, scanned image, CSV or Excel export). Builds a private local ledger across months, categorises spending, finds subscriptions, fees, duplicate charges and unusual payments, tracks budgets, savings goals, card debt and Indian tax deductions, forecasts the month, and answers money questions with exact figures. Use whenever the user shares a statement or asks where their money goes, what they spend on something, which subscriptions or fees they pay, how this month compares, whether they're on budget, or how to save, even if they don't say "analyse".
+license: MIT
+compatibility: Needs Python 3.8+ (standard library only). Runs offline; no API keys.
+metadata:
+  author: Ajayveer Singh Pasricha
+  version: "2.0.0"
+  tags: personal-finance, bank-statement, credit-card, budgeting, expense-tracker, india, upi
+---
+
+# StatementAnalyser
+
+A personal finance analyst that works on the user's own statements. Transactions go
+into a local ledger (`./finance-ledger/`) that grows with every statement, so you can
+answer questions across months, track budgets and goals, and spot what changed.
+
+Everything runs through one script: `python3 <skill-dir>/scripts/finance.py`, run from
+the user's working folder (written `finance.py` below). It prints JSON. The full
+command reference is in `references/commands.md`.
+
+## Privacy rules (always)
+
+- Use only files the user gave you. Don't search their disk for other statements.
+- Keep only the **last 4 digits** of account and card numbers. Never repeat a full account or card number, IFSC/routing number, customer ID, address or phone number, in replies or files.
+- The ledger and reports stay on the user's machine. The ledger folder holds a `.gitignore` so it isn't committed by accident. Never upload them.
+- Before a statement goes to any third-party service (Path B below), name the service and get the user's OK.
+- Never ask for, guess or store a PDF password or bank login.
+- This is spending analysis, not financial, tax or investment advice. Say so once per report.
+
+## 1. Get the transactions
+
+| The user gave you | Do this |
+| --- | --- |
+| CSV, TSV or XLSX export | Import it directly: `finance.py import file.csv --institution "HDFC Bank" --last4 1234 --currency INR` (add `--type credit_card` for a card). Columns are detected automatically. |
+| PDF or image (photo, scan) | Read it yourself and write transactions JSON following `references/extraction-prompt.md` and `references/schema.md`, one JSON file per statement. For long PDFs, work page by page. With only a shell, `pdftotext -layout file.pdf -` gives the text. |
+| PDF you can't read | **Path B:** if your environment has a document-parsing or file-to-text tool (e.g. from the marketplace this skill came from), use it after telling the user which provider receives the file and any per-call price. Then write the JSON yourself. |
+| Password-protected PDF | Ask the user to open it and save an unlocked copy (Print → Save as PDF). |
+| Old `.xls` | Ask for CSV or `.xlsx`. |
+
+Prefer CSV or XLSX exports when the user has them; they're exact. Suggest this once if
+they send many PDFs.
+
+## 2. Import and check
+
+```bash
+finance.py check transactions.json        # optional dry run, saves nothing
+finance.py import transactions.json [more files...]
+```
+
+`import` de-duplicates. Re-importing a file, or overlapping statements, never double
+counts. Read `problems` in the output:
+- **Balance mismatch or running-balance jumps** means rows were missed or misread. Fix the JSON and import again (use `finance.py ledger remove-source <file>` first) before presenting numbers.
+- Note anything you couldn't read, so you can tell the user.
+
+If the user only wants a one-off look and doesn't want anything saved, skip import and
+run `finance.py report file.json` instead. Files passed to `report` are not saved.
+
+## 3. Fix categories (and remember them)
+
+Keyword rules handle common Indian and global merchants (`references/categories.md`).
+Check the `Other` and `Transfers` rows; large ones hide real spending:
+
+```bash
+finance.py ask list --category other,transfers --sort amount
+finance.py rule add --match "ramesh" --category Housing --merchant "Rent"   # remembered for future imports
+finance.py set <id> --category "Personal Care"                              # one-off fix
+```
+
+When the user tells you what a payee is, add a rule. That's how the ledger learns.
+Card-bill payments must be `Card Payment` and moves between the user's own accounts
+`Self Transfer`. Both are excluded from spending, so bank and card statements combine
+without double counting.
+
+## 4. Report
+
+```bash
+finance.py report [--month 2026-11 | --period 2026 | --period FY2026-27] --out statement-report
+```
+
+This writes `report.md`, `report.html` (charts, opens in any browser), `analysis.json` and
+CSVs (transactions, categories, months, recurring). It covers totals, categories,
+monthly trend, top merchants, recurring payments with next dates and price changes, fees
+by type, card dues and interest, EMIs, budgets, goals, forecast, health indicators,
+unusual and duplicate charges, an Indian tax checklist (INR only), and ranked savings
+actions with monthly amounts.
+
+**Reply format.** Lead with the answer, not the method:
+1. One line: what they spent over the period, the biggest category, and the savings rate if there's income.
+2. Top 3–5 categories with amounts and share.
+3. The top 3 actions from `insights` with their monthly amounts. Name fees, duplicates and interest specifically.
+4. Recurring payments and anything unusual worth checking.
+5. What didn't reconcile or couldn't be read.
+6. Where the report is saved (suggest opening `report.html`).
+
+Then offer next steps: set a budget, add a goal, compare months, dig into a category.
+
+## 5. Answer questions exactly
+
+Never add up transactions in your head. Use `ask`; it filters and totals the ledger:
+
+| Question | Command |
+| --- | --- |
+| How much on Swiggy in October? | `ask total --merchant swiggy --month 2026-10` |
+| Food spend by month | `ask trend --category food` |
+| Compare Oct vs Nov | `ask compare --a 2026-10 --b 2026-11` (add `--by merchant`) |
+| Biggest purchases this year | `ask top --period 2026 --n 10` |
+| Where did most money go? | `ask top --by category` or `ask categories --month 2026-11` |
+| Find that Amazon order | `ask search amazon --month 2026-11` |
+| Subscriptions, fees, debt, tax | `ask recurring`, `ask fees`, `ask debt`, `ask tax` |
+| Am I on budget? Will I hit my goal? | `ask budgets`, `ask goals`, `ask forecast` |
+
+By default, totals mean **spending net of refunds**. Pass `--category`, `--direction` or
+`--all` for income, investments or card payments. More recipes, and how to read
+each view, are in `references/questions.md`.
+
+## Budgets and goals
+
+```bash
+finance.py budget set "Food & Dining" 8000     # monthly; "Total" for overall
+finance.py goal add --name "Emergency fund" --target 300000 --by 2027-06-30 --saved 50000
+finance.py goal update --name "Emergency fund" --saved 80000
+```
+
+Budgets are checked against the latest month and projected to month end. Goals are
+funded from the typical monthly surplus, earliest deadline first. Suggest a budget from
+`monthly_avg` in the category table, trimmed 10–15% where the insights point.
+
+## Files
+
+- `scripts/finance.py`: the CLI (import, check, report, ask, rule, set, budget, goal, ledger)
+- `scripts/sa_core.py`, `sa_ledger.py`, `sa_analysis.py`, `sa_query.py`, `sa_render.py`: modules it uses
+- `references/commands.md`: every command and option, ledger files, CSV detection
+- `references/questions.md`: question recipes and how to read each analysis view
+- `references/schema.md`: the transactions JSON format
+- `references/extraction-prompt.md`: how to read a PDF or image into that JSON
+- `references/categories.md`: categories, keyword hints, what counts as spending
+- `assets/`: made-up samples (bank JSON, card JSON, bank CSV export) to try it:
+  `finance.py --ledger /tmp/sa-demo import assets/sample_bank_statement.json assets/sample_card_statement.json assets/sample_bank_export.csv`

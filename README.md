@@ -1,45 +1,78 @@
-# StatementAnalyser 📊
+# StatementAnalyser
 
-StatementAnalyser is a 100% free-tier-optimized, full-stack application designed to eliminate the headache of tracking personal finance. Simply drop in a bank or credit card statement (PDF or Scanned Image), and watch it instantly transform into an interactive dashboard breaking down your financial health—without brittle regex or manual entry.
+**A personal finance analyst for your AI agent.** Give it your bank and credit card
+statements (PDF, scanned photo, CSV or Excel export) and it builds a private ledger on
+your machine. It tells you where your money goes, finds the subscriptions, fees and
+double charges you missed, keeps you on budget and towards your goals, and answers
+any money question with exact figures.
 
-Built using **Angular v20+** (leveraging modern Signals and AI-driven Model Context Protocol tooling) and **Node.js**, powered natively by the **Gemini 2.5 Flash** multimodal engine.
+An [Agent Skill](https://agentskills.io) for Claude Code, Claude, and other agents that support skills.
+It's pure Python standard library: no API keys, no cloud, no data leaves your computer.
 
-## ✨ Features
+> "How much did I spend on Swiggy in October?" · "Compare this month with last month" ·
+> "Which subscriptions am I paying for?" · "Am I on budget?" · "Can I afford a ₹2.5 lakh trip by April?"
 
-- **Multi-Format Ingestion:** Direct binary upload of PDFs or scanned statement images.
-- **Zero-OCR Processing:** Uses Gemini’s native multimodal engine to extract text, categories, and totals accurately in a single step.
-- **Strict Data Structuring:** Generates guaranteed JSON structure using enforced Gemini Response Schemas.
-- **Smart Categorization:** Automatically routes transactions into distinct domains (e.g., *Food, Utilities, Subscriptions, Travel*).
-- **Optimization Insights:** Custom AI-generated flags spotting recurring subscriptions, hidden fees, or actionable areas to cut back.
-- **Modern Angular Dashboard:** Built on the latest Angular framework patterns, featuring reactive Signals and beautiful data visualizations.
+## What you get
 
----
+| | |
+| --- | --- |
+| **Any statement** | PDFs and scans are read by the agent; CSV/XLSX exports import directly, with auto-detected columns (separate withdrawal/deposit columns, a signed amount, or a Dr/Cr marker, with bank preamble lines skipped) |
+| **A ledger that remembers** | Statements accumulate month after month in `./finance-ledger/`. Overlaps and re-imports are de-duplicated |
+| **Exact answers** | A query engine (`ask`) totals, filters, compares and trends. The agent never guesses sums |
+| **Spending breakdown** | 22 categories, India-first plus US/UK/EU/UAE/SG merchants. Refunds netted out; card bills and self-transfers never double counted |
+| **Recurring payments** | Weekly to yearly cadence, next charge date, price rises, the same subscription on two cards |
+| **Leaks** | Card interest, late fees, forex markup, minimum-balance penalties, duplicate charges, unusual payments |
+| **Budgets and forecast** | Monthly budgets per category with month-end projection |
+| **Goals** | Savings goals funded from your real monthly surplus, earliest deadline first |
+| **Debt view** | Card dues, minimum-due trap, interest paid, EMI-to-income ratio |
+| **Financial health** | Savings rate, emergency-fund months, fee share, discretionary share |
+| **Tax checklist (India)** | Possible 80C, 80D, 80CCD(1B), 24(b), HRA/80GG, 80E, 80G, 80TTA items for the financial year |
+| **Reports** | Markdown, a self-contained HTML report with charts (light and dark), JSON, CSV for Excel or Sheets |
+| **Learns from you** | Tell it "payments to Ramesh are rent" once; it saves a rule for every future statement |
 
-## 🛠️ The Free-Tier Architecture
+## Install
 
-This project is intentionally designed to incur **$0.00** in hosting and infrastructure costs for independent or hobby deployment:
+**Claude Code:** clone this repo and run `bash install.sh` (macOS/Linux) or
+`powershell -ExecutionPolicy Bypass -File install.ps1` (Windows), then restart Claude Code.
 
-| Layer | Technology | Free Provision |
-| :--- | :--- | :--- |
-| **Frontend** | Angular v20+ / Tailwind CSS | Hosted on **Vercel** / **Netlify** (Generous free static bandwith) |
-| **Backend** | Node.js (Express / Fastify) | Hosted on **Render** (Free Web Service instances) |
-| **Parsing Engine** | Gemini 2.5 Flash API | **Google AI Studio** (15 Requests/Min, 1,500 Requests/Day) |
-| **Database** *(Optional)* | Supabase | 500MB Postgre SQL database & Auth |
+**Upload (Agensi, claude.ai, other agents):** run `python3 build.py` and upload
+`dist/statement-analyser.zip`, or copy the `statement-analyser/` folder into your agent's skills folder.
 
----
+Requires Python 3.8 or newer.
 
-## 🚀 Getting Started
+## Use
 
-### 📦 Prerequisites
-- **Node.js** (v18.x or higher)
-- **Angular CLI** (`npm install -g @angular/cli`)
-- A free **Gemini API Key** from [Google AI Studio](https://aistudio.google.com/)
+Just talk to your agent: *"Here's my HDFC statement, where's my money going?"* It
+reads the file, imports it, writes `statement-report/report.html`, and answers follow-ups.
 
----
+The script also works on its own:
+```bash
+python3 statement-analyser/scripts/finance.py import statement.csv --institution "HDFC Bank" --last4 1234
+python3 statement-analyser/scripts/finance.py report
+python3 statement-analyser/scripts/finance.py ask total --category food --month 2026-11
+```
+See [`statement-analyser/references/commands.md`](statement-analyser/references/commands.md) for every command.
 
-### 🔧 1. Backend Setup (Node.js)
+## Privacy
+- Runs locally and offline. Nothing is uploaded unless you approve a hosted parser for an unreadable PDF.
+- Only the last 4 digits of account and card numbers are kept; long digit runs in narrations are masked.
+- The ledger folder ships with its own `.gitignore`, and files are owner-readable only.
+- It never asks for PDF passwords or bank logins.
 
-1. Navigate to your backend directory (or initialize a separate repository):
-   ```bash
-   cd backend
-   npm install
+This is spending analysis, not financial, tax or investment advice.
+
+## Repository layout
+```
+statement-analyser/   the skill (this is what gets zipped and uploaded)
+  SKILL.md            instructions the agent follows
+  scripts/            finance.py CLI and its modules
+  references/         commands, question recipes, JSON schema, categories, extraction prompt
+  assets/             made-up sample statements (JSON, CSV)
+tests/                unit tests (python3 -m unittest discover -s tests)
+test-kit/             sample PDFs and a manual test guide (TESTING.md)
+build.py              builds dist/statement-analyser.zip
+install.sh / .ps1     installs the skill for Claude Code
+```
+
+## Licence
+MIT. Author: Ajayveer Singh Pasricha.

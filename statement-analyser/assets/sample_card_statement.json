@@ -1,0 +1,106 @@
+{
+  "_note": "Made-up example data for testing. Not a real account. Matches test-kit/samples/sample-credit-card-statement.pdf.",
+  "statement": {
+    "type": "credit_card",
+    "institution": "Example Card",
+    "account_last4": "9999",
+    "currency": "INR",
+    "period_start": "2026-10-24",
+    "period_end": "2026-11-23",
+    "total_due": 18236.05,
+    "minimum_due": 911.8,
+    "due_date": "2026-12-13"
+  },
+  "transactions": [
+    {
+      "date": "2026-10-24",
+      "description": "NETFLIX.COM MUMBAI",
+      "amount": 649.0,
+      "direction": "debit"
+    },
+    {
+      "date": "2026-10-26",
+      "description": "AMAZON PAY INDIA",
+      "amount": 3499.0,
+      "direction": "debit"
+    },
+    {
+      "date": "2026-10-27",
+      "description": "UBER INDIA SYSTEMS",
+      "amount": 412.0,
+      "direction": "debit"
+    },
+    {
+      "date": "2026-10-29",
+      "description": "SWIGGY BANGALORE",
+      "amount": 820.0,
+      "direction": "debit"
+    },
+    {
+      "date": "2026-11-02",
+      "description": "PAYMENT RECEIVED - THANK YOU",
+      "amount": 18450.0,
+      "direction": "credit"
+    },
+    {
+      "date": "2026-11-04",
+      "description": "INDIGO AIRLINES",
+      "amount": 7860.0,
+      "direction": "debit"
+    },
+    {
+      "date": "2026-11-06",
+      "description": "ZOMATO LTD",
+      "amount": 560.0,
+      "direction": "debit"
+    },
+    {
+      "date": "2026-11-09",
+      "description": "APPLE.COM/BILL",
+      "amount": 199.0,
+      "direction": "debit"
+    },
+    {
+      "date": "2026-11-12",
+      "description": "DECATHLON SPORTS",
+      "amount": 2799.0,
+      "direction": "debit"
+    },
+    {
+      "date": "2026-11-15",
+      "description": "AMAZON REFUND",
+      "amount": 899.0,
+      "direction": "credit"
+    },
+    {
+      "date": "2026-11-18",
+      "description": "FOREIGN CURRENCY MARKUP FEE",
+      "amount": 112.5,
+      "direction": "debit"
+    },
+    {
+      "date": "2026-11-18",
+      "description": "IGST ON MARKUP FEE",
+      "amount": 20.25,
+      "direction": "debit"
+    },
+    {
+      "date": "2026-11-20",
+      "description": "SPOTIFY INDIA",
+      "amount": 119.0,
+      "direction": "debit"
+    },
+    {
+      "date": "2026-11-22",
+      "description": "LATE PAYMENT FEE",
+      "amount": 700.0,
+      "direction": "debit"
+    },
+    {
+      "date": "2026-11-22",
+      "description": "FINANCE CHARGES",
+      "amount": 486.3,
+      "direction": "debit"
+    }
+  ]
+}

@@ -10,5 +10,5 @@ mkdir -p "$DEST"
 rm -rf "$DEST/statement-analyser"
 cp -R "$HERE/statement-analyser" "$DEST/statement-analyser"
 echo "Installed to $DEST/statement-analyser"
-python3 "$DEST/statement-analyser/scripts/analyse.py" "$DEST/statement-analyser/assets/sample_transactions.json" --check >/dev/null \
+python3 "$DEST/statement-analyser/scripts/finance.py" check "$DEST/statement-analyser/assets/sample_bank_statement.json" >/dev/null \
   && echo "Self-check passed. Restart Claude Code to pick up the skill."

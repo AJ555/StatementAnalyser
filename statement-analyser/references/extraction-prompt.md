@@ -1,9 +1,8 @@
 # Extraction prompt
 
-This is the instruction used to turn a statement (PDF or image) into the JSON in
-`schema.md`. `scripts/extract_with_gemini.py` sends it to Gemini with an
-enforced response schema. When you read the statement yourself, follow the same
-instruction.
+Follow this when you read a statement (PDF, scan or photo) and write the JSON in
+`schema.md`. It also works as the instruction to give a hosted parsing tool or a
+sub-agent.
 
 ---
 
@@ -28,5 +27,11 @@ Return only JSON that matches the schema. Rules:
 9. `category` is one of: Food & Dining, Groceries, Shopping, Transport, Travel,
    Utilities, Subscriptions, Housing, Health, Education, Entertainment,
    Personal Care, Insurance, EMI & Loans, Investments, Transfers, Cash,
-   Fees & Charges, Income, Card Payment, Other.
-10. If a value is unreadable, omit that transaction rather than guess. Do not invent rows.
+   Self Transfer, Fees & Charges, Income, Card Payment, Other. Omit it if unsure.
+10. Include `balance` (the running balance after the row) when the statement prints one,
+    and `opening_balance`, `closing_balance` in `statement` when shown. For card
+    statements include `total_due`, `minimum_due` and `due_date`.
+11. If a value is unreadable, omit that transaction rather than guess, and note it so
+    you can tell the user. Do not invent rows.
+12. Before importing, add up debits and credits and compare with the statement's own
+    totals or balances. Fix any mismatch first.

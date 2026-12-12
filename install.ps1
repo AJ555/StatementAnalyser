@@ -13,5 +13,5 @@ $target = Join-Path $dest "statement-analyser"
 if (Test-Path $target) { Remove-Item -Recurse -Force $target }
 Copy-Item -Recurse (Join-Path $here "statement-analyser") $target
 Write-Host "Installed to $target"
-& $py.Source (Join-Path $target "scripts\analyse.py") (Join-Path $target "assets\sample_transactions.json") --check | Out-Null
+& $py.Source (Join-Path $target "scripts\finance.py") check (Join-Path $target "assets\sample_bank_statement.json") | Out-Null
 if ($LASTEXITCODE -eq 0) { Write-Host "Self-check passed. Restart Claude Code to pick up the skill." }
