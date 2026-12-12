@@ -225,6 +225,7 @@ STORY_CSS = THEME_CSS + r"""
 .story .cal .mon{font-size:11px;color:var(--muted);white-space:nowrap;overflow:visible}
 .story .cal button{scroll-snap-align:start;aspect-ratio:1;min-height:18px;border-radius:5px;border:2px solid transparent;padding:0;background:var(--c0)}
 .story .cal button[aria-pressed="true"]{border-color:var(--text)}
+.story .cal button:focus-visible{outline:2px solid var(--text);outline-offset:2px;box-shadow:0 0 0 2px var(--bg)}
 .story .l1{background:var(--c1)!important}.story .l2{background:var(--c2)!important}.story .l3{background:var(--c3)!important}
 .story .l4{background:var(--c4)!important}.story .neg{background:var(--cneg)!important}.story .l0{background:var(--c0)}
 .story .legend{position:sticky;left:0;display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);margin-top:10px}
@@ -275,7 +276,7 @@ STORY_HTML = r"""
 <div class="story" id="story">
 <section id="st-hero"></section>
 <section aria-labelledby="st-cal-h"><h2 id="st-cal-h">Every day, at a glance</h2>
-<p class="sub" id="st-cal-sub">Brighter squares are bigger spending days. Tap one.</p>
+<p class="sub" id="st-cal-sub">Brighter squares are bigger spending days. Tap one, or use the arrow keys.</p>
 <div class="cal-wrap"><div class="cal-scroll"><div class="cal" id="st-cal" role="group" aria-label="Daily spending calendar"></div>
 <div class="legend" aria-hidden="true">Less <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> More</div></div>
 <div class="panel" id="st-day" aria-live="polite"></div></div></section>
@@ -317,12 +318,19 @@ for(let r=0;r<7;r++){kids.push(el("div",{class:"lab",text:names[r]}));
  for(let w=0;w<weeks;w++){const d=new Date(s.getTime()+(w*7+r)*DAY);const k=d.toISOString().slice(0,10);
   if(d<f||d>e){kids.push(el("div"));continue;}
   const v=(SD.days[k]||{}).t||0;const b=el("button",{class:lvl(v),"aria-pressed":String(k===sel),"aria-label":fmtDay(k)+": "+(v?money(v):"no spending"),
-   title:k+": "+(v?money(v):"no spending"),onclick:()=>pick(k)});btns[k]=b;kids.push(b);}}
+   title:k+": "+(v?money(v):"no spending"),tabindex:k===sel?"0":"-1",onclick:()=>pick(k)});btns[k]=b;kids.push(b);}}
+// one Tab stop; arrows move by day (up/down) and week (left/right), Home/End jump to the ends
+const order=Object.keys(btns).sort();
+cal.addEventListener("keydown",ev=>{const step={ArrowUp:-1,ArrowDown:1,ArrowLeft:-7,ArrowRight:7}[ev.key];
+ let k=null;if(step){const d=new Date(sel+"T00:00:00Z");k=new Date(d.getTime()+step*DAY).toISOString().slice(0,10);}
+ else if(ev.key==="Home")k=order[0];else if(ev.key==="End")k=order[order.length-1];else return;
+ ev.preventDefault();if(!btns[k])return;pick(k);btns[k].focus();});
 cal.replaceChildren(...kids);
 const sc=cal.parentElement;
 requestAnimationFrame(()=>{sc.scrollLeft=sc.scrollWidth;});  // open on the latest weeks; snapping keeps whole columns
-if(C.trimmed)$("st-cal-sub").textContent="The last six months. Brighter squares are bigger spending days. Tap one.";
-function pick(k){if(btns[sel])btns[sel].setAttribute("aria-pressed","false");sel=k;if(btns[k])btns[k].setAttribute("aria-pressed","true");
+if(C.trimmed)$("st-cal-sub").textContent="The last six months. Brighter squares are bigger spending days. Tap one, or use the arrow keys.";
+function pick(k){if(btns[sel]){btns[sel].setAttribute("aria-pressed","false");btns[sel].tabIndex=-1;}sel=k;
+ if(btns[k]){btns[k].setAttribute("aria-pressed","true");btns[k].tabIndex=0;}
  const D=SD.days[k];const p=$("st-day");
  p.replaceChildren(el("div",{class:"sub",text:fmtDay(k)}),el("div",{class:"big",text:D?money(D.t):money(0)}),
   D&&D.items.length?el("ul",{},...D.items.map(([m,a,c])=>el("li",{},el("span",{text:m+" · "+c}),el("span",{text:money(a)})))):el("div",{class:"sub",text:"A no-spend day."}));}

@@ -368,9 +368,35 @@ def dashboard_path(led, state) -> Path:
     return Path(state.get("out") or led.dir / sa_view.DEFAULT_NAME)
 
 
+def focus_figure(txns, filters: dict):
+    """The exact figure for a pinned answer, from the filters it was asked with."""
+    ns = argparse.Namespace(currency=None, merchant=filters.get("merchant"), text=filters.get("text"),
+                            category=filters.get("category"), direction=filters.get("direction"),
+                            account=filters.get("account"), min=None, max=None, all=bool(filters.get("all")),
+                            by=None, month=filters.get("month"), period=None,
+                            from_=None if filters.get("month") else filters.get("from"),
+                            to=None if filters.get("month") else filters.get("to"))
+    res = q_total(txns, ns)
+    return {"readable": res["readable"], "net_spend": res["net_spend"], "money_out": res["money_out"],
+            "money_in": res["money_in"], "count": res["count"],
+            "detail": (f"{res['count']} transactions, {res['first']} to {res['last']}. {res['scope'][0].upper()}{res['scope'][1:]}."
+                       if res["count"] else "No transactions match.")}
+
+
+def refresh_figures(txns, state) -> None:
+    """Recompute pinned answers so they never disagree with the ledger after a fix or a new import."""
+    for item in [state.get("focus")] + list(state.get("notes", [])):
+        if item and item.get("figure") and item.get("filters"):
+            try:
+                item["figure"] = focus_figure(txns, item["filters"])
+            except ValueError:
+                pass
+
+
 def render_dashboard(led, state):
     if not led.txns:
         return None
+    refresh_figures(led.txns, state)
     a = analyse(led.txns, led.statements, budgets=led.budgets, goals=led.goals)
     path = dashboard_path(led, state)
     sa_view.write_page(path, a, led.txns, state, MERCHANT_GROUPS, led.dir)
@@ -384,6 +410,7 @@ def refreshed(led, out: dict) -> dict:
     if path.exists():
         try:
             render_dashboard(led, state)
+            sa_view.save_state(led.dir, state)
             out["dashboard_refreshed"] = str(path)
         except (ValueError, OSError) as e:
             out["dashboard_error"] = str(e)
@@ -415,12 +442,10 @@ def cmd_view(args) -> int:
         state["notes"] = []
     filtered = any(getattr(args, k, None) for k in FOCUS_KEYS) or args.all
     if filtered or args.title or args.note or args.highlight:
-        args.by, args.min, args.max = None, None, None
         try:
-            res = q_total(led.txns, args)
+            start, end = period_bounds(args)
         except ValueError as e:
             return fail(str(e))
-        start, end = period_bounds(args)
         filters = {"merchant": args.merchant, "category": args.category, "account": args.account,
                    "text": args.text, "direction": args.direction, "all": bool(args.all),
                    "from": start.isoformat() if start else None, "to": end.isoformat() if end else None}
@@ -430,12 +455,14 @@ def cmd_view(args) -> int:
                  "at": datetime.now().isoformat(timespec="seconds"),
                  "title": sa_view.clean_note(args.title), "note": sa_view.clean_note(args.note),
                  "filters": {k: v for k, v in filters.items() if v},
-                 "figure": {"readable": res["readable"], "net_spend": res["net_spend"], "money_out": res["money_out"],
-                            "money_in": res["money_in"], "count": res["count"],
-                            "detail": (f"{res['count']} transactions, {res['first']} to {res['last']}. {res['scope'][0].upper()}{res['scope'][1:]}."
-                                       if res["count"] else "No transactions match.")} if filtered else None,
+                 "figure": None,
                  "command": focus_command(args) if filtered else None,
                  "highlight": [i.strip() for i in (args.highlight or "").split(",") if i.strip()]}
+        if filtered:
+            try:
+                focus["figure"] = focus_figure(led.txns, focus["filters"])
+            except ValueError as e:
+                return fail(str(e))
         state["focus"] = focus
         if (args.title or args.note) and not args.no_pin:
             state["notes"] = (state["notes"] + [focus])[-sa_view.MAX_NOTES:]

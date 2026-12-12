@@ -93,6 +93,19 @@ def complete_months(statements, txns) -> set:
 
 # --------------------------------------------------------------- recurring --
 
+MONTH_STEPS = {"monthly": 1, "every 2 months": 2, "quarterly": 3, "half-yearly": 6, "yearly": 12}
+
+
+def next_date(last: date, cadence: str, interval: float) -> date:
+    """Next charge: calendar months for monthly-style cadences (2 Nov -> 2 Dec), days otherwise."""
+    step = MONTH_STEPS.get(cadence)
+    if not step:
+        return last + timedelta(days=int(round(interval)))
+    m = last.month - 1 + step
+    y, m = last.year + m // 12, m % 12 + 1
+    return date(y, m, min(last.day, calendar.monthrange(y, m)[1]))
+
+
 def find_recurring(rows: list, as_of: date) -> list:
     """rows: spend debits across all history in one currency."""
     groups = defaultdict(list)
@@ -133,7 +146,7 @@ def find_recurring(rows: list, as_of: date) -> list:
             "typical_amount": r2(entry["typical"]), "last_amount": last["amount"],
             "monthly_cost": r2(entry["typical"] * entry["per_month"]),
             "annual_cost": r2(entry["typical"] * entry["per_month"] * 12),
-            "next_expected": (d(last) + timedelta(days=int(round(entry["interval"])))).isoformat()
+            "next_expected": next_date(d(last), entry["cadence"], entry["interval"]).isoformat()
             if entry["cadence"] not in {"seen once", "irregular"} else None,
             "status": "active",
         }

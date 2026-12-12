@@ -420,6 +420,26 @@ class StoryTests(TempLedger):
         self.assertIn("tab(startTab)", dash)      # opens on Story unless the viewer was elsewhere
         self.assertIn("function flushQ()", dash)  # search isn't lost when another filter changes
 
+    def test_round_three_fixes(self):
+        from datetime import date
+        import sa_analysis
+        self.assertEqual(sa_analysis.next_date(date(2026, 12, 2), "monthly", 31), date(2027, 1, 2))
+        self.assertEqual(sa_analysis.next_date(date(2027, 1, 31), "monthly", 30), date(2027, 2, 28))
+        self.assertEqual(sa_analysis.next_date(date(2026, 11, 20), "yearly", 365), date(2027, 11, 20))
+        # a pinned answer follows the ledger after a fix
+        self.cli("view", "--category", "food", "--month", "2026-12", "--title", "Am I on budget?", "--note", "t")
+        _, rows = self.cli("ask", "search", "zomato", "--month", "2026-12")
+        self.cli("set", rows["rows"][0]["id"], "--category", "Personal Care")
+        state = json.loads((self.ledger / "view-state.json").read_text(encoding="utf-8"))
+        self.assertEqual(state["focus"]["figure"]["readable"], "₹2,975.00")
+        self.assertEqual(state["notes"][-1]["figure"]["readable"], "₹2,975.00")
+        # phone chart and keyboard calendar
+        out_dir = self.tmp / "r"
+        self.cli("report", "--out", out_dir, "--format", "html")
+        page = (out_dir / "report.html").read_text(encoding="utf-8")
+        self.assertIn('class="mchart-narrow"', page)
+        self.assertIn('{ArrowUp:-1,ArrowDown:1,ArrowLeft:-7,ArrowRight:7}', page)
+
 
 def make_xlsx(path: Path, rows):
     """Write a minimal one-sheet .xlsx using inline strings."""

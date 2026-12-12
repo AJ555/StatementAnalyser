@@ -199,7 +199,7 @@ html,body{margin:0;background:var(--bg)}
 .story .pct{color:var(--muted);min-width:42px}
 .story details.cat ul{list-style:none;margin:0;padding:4px 12px 14px;display:flex;flex-direction:column;gap:6px}
 .story details.cat li{display:flex;justify-content:space-between;gap:12px;color:var(--text-2);font-size:15px}
-.story .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.story .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px}
 .story .card{border:1px solid var(--line);background:var(--surface);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .story .card h3{margin:0;font-size:17px}
 .story .card.wide{grid-column:1/-1}
@@ -219,6 +219,7 @@ html,body{margin:0;background:var(--bg)}
 .story .t-act,.story .t-over,.story .t-off-track{color:var(--bad)}
 .story .t-unknown{color:var(--muted)}
 .story .mbars svg text{fill:var(--muted);font-size:12px}
+.story .mbars .mchart-narrow text{font-size:15px}.story .mchart-narrow{display:none}
 .story .mbars .grid{stroke:var(--line)}.story .mbars .b1{fill:var(--accent-fill)}.story .mbars .b2{fill:var(--in)}
 .story .key{display:flex;gap:16px;font-size:13px;color:var(--muted)}
 .story .key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
@@ -229,7 +230,7 @@ html,body{margin:0;background:var(--bg)}
  .page{gap:60px;padding-top:20px}.topbar{margin-bottom:-36px}
  .story details.cat summary{grid-template-columns:1fr 8.5em 3em;row-gap:6px}
  .story details.cat summary .track{grid-column:1/-1;grid-row:2}
- .story .mbars svg text{font-size:26px}
+ .story .mchart-wide{display:none}.story .mchart-narrow{display:block}
  .story .scroll table{min-width:560px}
  .story .card.wide .scroll table{min-width:720px}
 }
@@ -253,17 +254,19 @@ def _mon(ym: str) -> str:
     return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][int(mo) - 1] + " " + y[2:]
 
 
-def _month_svg(months: list, cur: str) -> str:
+def _month_svg(months: list, cur: str, W: int = 640, H: int = 230, cls: str = "mchart-wide") -> str:
+    """Grouped bars. The narrow variant (W=360) is drawn for phones rather than shrinking the wide one."""
     if len(months) < 2:
         return ""
-    W, H, left, bottom, top = 640, 230, 56, 26, 10
+    left, bottom, top = (56, 26, 10) if W >= 500 else (46, 30, 12)
+    every = max(1, -(-len(months) // (12 if W >= 500 else 6)))  # thin out month labels when crowded
     pw, ph = W - left - 8, H - bottom - top
     vmax = max(max(m["spend"], m["income"]) for m in months) or 1
     step = 10 ** max(len(str(int(vmax / 4))) - 1, 0)
     nice = next(s * step for s in (1, 2, 2.5, 5, 10) if s * step * 4 >= vmax)
     band = pw / len(months)
     bw = min(22, band / 2 - 4)
-    out = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="Spending and money in by month">']
+    out = [f'<svg class="{cls}" viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="Spending and money in by month">']
     for i in range(5):
         y = top + ph - ph * i / 4
         out.append(f'<line class="grid" x1="{left}" x2="{W - 8}" y1="{y:.1f}" y2="{y:.1f}"/>'
@@ -277,7 +280,8 @@ def _month_svg(months: list, cur: str) -> str:
         out.append(f'<g><title>{tip}</title>'
                    + _rounded_bar(cx - bw - 1, base - hs, bw, hs, cls="b1")
                    + _rounded_bar(cx + 1, base - hi, bw, hi, cls="b2")
-                   + f'<text x="{cx:.1f}" y="{H - 6}" text-anchor="middle">{_mon(m["month"])}{"" if m["complete"] else "*"}</text></g>')
+                   + (f'<text x="{cx:.1f}" y="{H - 8}" text-anchor="middle">{_mon(m["month"])}{"" if m["complete"] else "*"}</text>'
+                      if i % every == 0 else "") + '</g>')
     out.append("</svg>")
     return "".join(out)
 
@@ -316,7 +320,7 @@ def render_html(a: dict, problems: list, txns=None) -> str:
                      + "; ".join(f'{e(c["category"])} {"+" if c["change"] > 0 else ""}{m(c["change"])}' for c in mom["changes"][:4]) + ".</p>")
         D.append('<section aria-labelledby="d-mon"><h2 id="d-mon">Month by month</h2><div class="card mbars">'
                  '<div class="key"><span class="k1">Spent</span><span class="k2">Money in</span></div>'
-                 + _month_svg(a["by_month"], cur)
+                 + _month_svg(a["by_month"], cur) + _month_svg(a["by_month"], cur, 360, 250, "mchart-narrow")
                  + ('<p class="note">* partial month</p>' if any(not x["complete"] for x in a["by_month"]) else "")
                  + moves + "</div></section>")
     cards = []
