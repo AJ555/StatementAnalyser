@@ -347,6 +347,55 @@ class ViewTests(TempLedger):
         self.assertEqual(data["notes"], [])
 
 
+class StoryTests(TempLedger):
+    """The Story view behind report.html and the dashboard's Story tab."""
+
+    def setUp(self):
+        super().setUp()
+        self.cli("import", BANK, CARD, CSV)
+        self.cli("goal", "add", "--name", "Trip", "--target", "250000", "--by", "2027-04-30")
+
+    def data(self):
+        import sa_analysis
+        import sa_story
+        from sa_ledger import Ledger
+        led = Ledger(self.ledger)
+        a = sa_analysis.analyse(led.txns, led.statements, budgets=led.budgets, goals=led.goals)
+        return sa_story.story_data(a, led.txns)
+
+    def test_story_data(self):
+        sd = self.data()
+        self.assertEqual(sd["out"], "₹1.7 lakh")
+        self.assertEqual(sd["in"], "₹3.6 lakh")
+        self.assertIn("53 paise of every rupee", sd["lines"][0])
+        self.assertIn("December", " ".join(sd["lines"]))       # the odd month out
+        self.assertEqual(sd["cal"]["focus"], "2026-12-09")       # biggest non-rent day of the latest month
+        self.assertEqual(sd["days"]["2026-12-07"]["t"], 2520)    # both Swiggy charges
+        self.assertEqual(len(sd["leaks"]), 3)
+        self.assertTrue(all(l["h"] and l["fig"] for l in sd["leaks"]))
+        self.assertNotRegex(" ".join(l["h"] for l in sd["leaks"]), r"\d{4}-\d{2}-\d{2}")
+        self.assertEqual(sd["whatif"]["sliders"][0]["id"], "Food & Dining")
+        self.assertEqual(sd["whatif"]["target"]["name"], "Trip")
+        self.assertTrue(any(t["id"] == "double_billed" for t in sd["whatif"]["toggles"]))
+        self.assertEqual(sd["rings"][0]["name"], "Trip")
+
+    def test_report_html_is_the_story(self):
+        out_dir = self.tmp / "r"
+        self.cli("report", "--out", out_dir, "--format", "html")
+        page = (out_dir / "report.html").read_text(encoding="utf-8")
+        for needle in ('id="story-data"', "renderStory(", 'id="st-cal"', "Where it went", "The details", "not financial"):
+            self.assertIn(needle, page)
+        self.assertNotIn("http://", page.replace("http://www.w3.org/2000/svg", ""))  # offline: no external fetches
+        self.assertNotIn("https://", page)
+
+    def test_dashboard_has_story_tab(self):
+        self.cli("view")
+        page = (self.ledger / "dashboard.html").read_text(encoding="utf-8")
+        self.assertIn('id="tab-story"', page)
+        self.assertIn('["story","Story"]', page)
+        self.assertIn("renderStory(D.story,money)", page)
+
+
 def make_xlsx(path: Path, rows):
     """Write a minimal one-sheet .xlsx using inline strings."""
     def cell(ref, v):

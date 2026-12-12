@@ -17,6 +17,7 @@ from pathlib import Path
 from sa_analysis import is_income, is_refund, is_spend, signed_spend, spend_cat
 from sa_core import CATEGORIES, mask_digits, money
 from sa_render import DISCLAIMER
+from sa_story import STORY_CSS, STORY_HTML, STORY_JS, story_data
 
 STATE_FILE = "view-state.json"
 DEFAULT_NAME = "dashboard.html"
@@ -80,9 +81,11 @@ def build_page(a: dict, txns: list, state: dict, groups: dict, ledger_dir: Path)
         "notes": state.get("notes", []),
         "ledger": ledger_dir.name,
         "disclaimer": DISCLAIMER,
+        "story": story_data(a, txns),
     }
     blob = json.dumps(data, ensure_ascii=False, default=str).replace("</", "<\\/")
-    return PAGE.replace("__DATA__", blob).replace("__TITLE__", html.escape("Money dashboard"))
+    page = PAGE.replace("__STORY_CSS__", STORY_CSS).replace("__STORY_HTML__", STORY_HTML).replace("__STORY_JS__", STORY_JS)
+    return page.replace("__DATA__", blob).replace("__TITLE__", html.escape("Money dashboard"))
 
 
 def write_page(path: Path, a: dict, txns: list, state: dict, groups: dict, ledger_dir: Path) -> Path:
@@ -102,25 +105,20 @@ PAGE = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>__TITLE__</title>
 <style>
-:root{color-scheme:light;--bg:#fbfbfa;--surface:#ffffff;--surface-2:#f3f3f1;--line:#e4e4e2;--text:#1b1b1b;--muted:#686868;
---accent:#2563c9;--accent-soft:#e7effb;--series:#2f7be0;--series-2:#ef7a35;--good:#0c8a2a;--warn:#a86600;--bad:#c93838;
---hl:#fff5d6;--shadow:0 1px 2px rgba(0,0,0,.05),0 2px 8px rgba(0,0,0,.04)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#141414;--surface:#1c1c1c;
---surface-2:#252525;--line:#333;--text:#ececec;--muted:#9d9d9d;--accent:#6ea1f2;--accent-soft:#1f2c42;--series:#4b8ff0;
---series-2:#ea8048;--good:#3cbc59;--warn:#d9a03a;--bad:#ec6a6a;--hl:#3a3216;--shadow:none}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#141414;--surface:#1c1c1c;--surface-2:#252525;--line:#333;--text:#ececec;
---muted:#9d9d9d;--accent:#6ea1f2;--accent-soft:#1f2c42;--series:#4b8ff0;--series-2:#ea8048;--good:#3cbc59;--warn:#d9a03a;
---bad:#ec6a6a;--hl:#3a3216;--shadow:none}
+:root{color-scheme:dark;--bg:#0e0f12;--surface:#15161a;--surface-2:#1c1d22;--line:#2a2c33;--text:#ece9e2;--muted:#a8a397;
+--accent:#f5b54a;--accent-soft:#1d1912;--series:#f5b54a;--series-2:#7aa7ff;--good:#7fc8a9;--warn:#e8945a;--bad:#ef7b6b;
+--hl:#3a2f1a;--shadow:none;--serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14.5px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .wrap{max-width:1120px;margin:0 auto;padding:24px 16px 48px}
 header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:16px}
-h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 10px}h3{font-size:14px;margin:0 0 6px}
+h1{font-family:var(--serif);font-weight:500;font-size:30px;letter-spacing:-.01em;margin:0}h2{font-size:15px;margin:0 0 10px}h3{font-size:14px;margin:0 0 6px}
+.answer h2{font-family:var(--serif);font-weight:500;font-size:22px}#tab-story{padding:8px 0 24px}
 .muted{color:var(--muted)}.small{font-size:12.5px}.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 button,select,input{font:inherit;color:inherit}
 button{cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 10px}
 button:hover{border-color:var(--accent)}button:focus-visible,select:focus-visible,input:focus-visible,tr:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary{background:var(--accent);border-color:var(--accent);color:#1a1408}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
 .answer{border-left:4px solid var(--accent);margin-bottom:16px}
 .answer .fig{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;margin:2px 0}
@@ -177,13 +175,14 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 .notes li button{border:0;background:none;padding:0;text-align:left;color:var(--accent)}
 .empty{padding:24px;text-align:center;color:var(--muted)}
 footer{margin-top:28px;font-size:12.5px;color:var(--muted)}
-</style></head>
+__STORY_CSS__</style></head>
 <body><div class="wrap">
 <header><div><h1>Money dashboard</h1><div class="muted small" id="sub"></div></div>
 <div class="small muted" id="stamp"></div></header>
 <section id="answer"></section>
 <nav class="tabs" role="tablist" id="tabs"></nav>
-<section id="tab-explore" role="tabpanel">
+<section id="tab-story" role="tabpanel">__STORY_HTML__</section>
+<section id="tab-explore" role="tabpanel" hidden>
  <div class="filters" id="filters">
   <label>Search<input id="f-q" type="search" placeholder="merchant or narration; comma for several; @food-delivery"></label>
   <label>Month<select id="f-month"></select></label>
@@ -224,6 +223,7 @@ footer{margin-top:28px;font-size:12.5px;color:var(--muted)}
 <dialog id="dlg"><div class="dlg" id="dlgbody"></div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script id="data" type="application/json">__DATA__</script>
+<script>__STORY_JS__</script>
 <script>
 (function(){
 "use strict";
@@ -425,7 +425,7 @@ function renderNotes(){const box=$("notes");const N=(D.notes||[]).slice().revers
     n.figure&&n.figure.readable?el("div",{style:"font-weight:600",text:n.figure.readable}):null,n.note?el("div",{class:"small",style:"white-space:pre-wrap",text:n.note}):null)));}
 
 // ---------------- tabs & wiring ----------------
-const TABS=[["explore","Explore"],["plan","Budgets & goals"],["watch","Subscriptions & alerts"],["notes","Chat answers"]];
+const TABS=[["story","Story"],["explore","Explore"],["plan","Budgets & goals"],["watch","Subscriptions & alerts"],["notes","Chat answers"]];
 function tab(id){for(const [k] of TABS){$("tab-"+k).hidden=k!==id;const b=$("tb-"+k);b.setAttribute("aria-selected",String(k===id));}}
 $("tabs").replaceChildren(...TABS.map(([k,l])=>el("button",{id:"tb-"+k,role:"tab","aria-selected":"false",text:l+(k==="notes"&&D.notes.length?" ("+D.notes.length+")":""),onclick:()=>tab(k)})));
 fillSelect($("f-month"),MONTHS,"All months");fillSelect($("f-cat"),D.categories,"All categories");fillSelect($("f-acct"),ACCTS,"All accounts");
@@ -441,7 +441,7 @@ const P=A.period||{};$("sub").textContent=(A.accounts||[]).join(" · ")+(P.from?
   ((A.other_currencies||[]).length?" · also holds "+A.other_currencies.join(", ")+" (not shown)":"");
 $("stamp").textContent="Updated "+D.generated.replace("T"," ")+" · reload after Claude changes the ledger";
 $("foot").textContent=D.disclaimer+" Everything on this page stays on your computer.";
-renderAnswer();renderPlan();renderWatch();renderNotes();tab("explore");render();
+renderAnswer();renderPlan();renderWatch();renderNotes();render();renderStory(D.story,money);tab(D.focus&&readHash()?"explore":"story");
 })();
 </script></body></html>
 """

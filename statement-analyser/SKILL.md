@@ -5,7 +5,7 @@ license: MIT
 compatibility: Needs Python 3.8+ (standard library only). Runs offline; no API keys.
 metadata:
   author: Ajayveer Singh Pasricha
-  version: "2.1.0"
+  version: "2.2.0"
   tags: personal-finance, bank-statement, credit-card, budgeting, expense-tracker, india, upi
 ---
 
@@ -82,8 +82,12 @@ without double counting.
 finance.py report [--month 2026-11 | --period 2026 | --period FY2026-27] --out statement-report
 ```
 
-This writes `report.md`, `report.html` (charts, opens in any browser), `analysis.json` and
-CSVs (transactions, categories, months, recurring). It covers totals, categories,
+This writes `report.md`, `report.html`, `analysis.json` and CSVs (transactions,
+categories, months, recurring). `report.html` is an interactive story that opens in any
+browser, offline: a plain-language headline ("₹1.7 lakh went out. ₹3.6 lakh came in."),
+a daily spending calendar the user taps for each day's payments, "Worth fixing" cards,
+what-if sliders that show how much a change saves and how much sooner a goal is funded,
+goal rings, then the full details. It covers totals, categories,
 monthly trend, top merchants, recurring payments with next dates and price changes, fees
 by type, card dues and interest, EMIs, budgets, goals, forecast, health indicators,
 unusual and duplicate charges, an Indian tax checklist (INR only), and ranked savings
@@ -123,9 +127,10 @@ each view, are in `references/questions.md`.
 
 ## 6. Interactive dashboard (driven by this chat)
 
-`finance.py view` writes `finance-ledger/dashboard.html`: one offline page with every
-transaction, live filters, month and category charts, a sortable table, budgets, goals,
-subscriptions and alerts. The user explores it; you steer it.
+`finance.py view` writes `finance-ledger/dashboard.html`: one offline page that opens on
+the same Story view as `report.html` (calendar, leaks, what-if), with tabs for every
+transaction (live filters, month and category charts, a sortable table), budgets, goals,
+subscriptions, alerts and the answers you pin. The user explores it; you steer it.
 
 - **After the first import**, run `finance.py view` and give the user the `open` link
   from the output. From then on, `import`, `rule`, `set`, `budget`, `goal` and
@@ -158,7 +163,7 @@ funded from the typical monthly surplus, earliest deadline first. Suggest a budg
 ## Files
 
 - `scripts/finance.py`: the CLI (import, check, report, ask, view, rule, set, budget, goal, ledger)
-- `scripts/sa_core.py`, `sa_ledger.py`, `sa_analysis.py`, `sa_query.py`, `sa_render.py`, `sa_view.py`: modules it uses (`sa_view.py` builds the dashboard)
+- `scripts/sa_core.py`, `sa_ledger.py`, `sa_analysis.py`, `sa_query.py`, `sa_render.py`, `sa_story.py`, `sa_view.py`: modules it uses (`sa_story.py` builds the Story view shared by `report.html` and the dashboard; `sa_view.py` builds the dashboard)
 - `references/commands.md`: every command and option, ledger files, CSV detection
 - `references/questions.md`: question recipes and how to read each analysis view
 - `references/schema.md`: the transactions JSON format

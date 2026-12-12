@@ -563,8 +563,10 @@ def build_insights(a: dict) -> list:
     cats = {c["category"]: c["net"] for c in a["by_category"]}
     ins = []
 
-    def add(kind, text, est=0.0, priority=0):
-        ins.append({"type": kind, "insight": text, "estimated_monthly_saving": r2(max(est, 0)), "priority": priority})
+    def add(kind, text, est=0.0, priority=0, headline="", figure=""):
+        """headline: a short title for cards; figure: the amount to show big."""
+        ins.append({"type": kind, "insight": text, "estimated_monthly_saving": r2(max(est, 0)), "priority": priority,
+                    "headline": headline, "figure": figure})
 
     debt = a["debt"]
     if debt["carrying_balance"]:
@@ -572,7 +574,7 @@ def build_insights(a: dict) -> list:
         add("card_interest", f"You paid {money(debt['interest_paid'], cur)} in card interest. Card interest runs {apr}, "
             "so paying the full bill (not the minimum) is the highest-return move available. If you can't, "
             "move the balance to a cheaper personal loan or a 0% balance transfer.",
-            debt["interest_paid"] / months, 10)
+            debt["interest_paid"] / months, 10, "Card interest charged", money(debt["interest_paid"], cur))
     fees = a["fees"]
     other_fees = fees["total"] - debt["interest_paid"]
     if other_fees > 0:
@@ -589,12 +591,12 @@ def build_insights(a: dict) -> list:
         kinds = [f["type"].lower() for f in fees["by_type"] if f["type"] != "Interest & finance charges"][:3]
         add("fees", f"{money(other_fees, cur)} went on avoidable fees ({', '.join(kinds)}). "
             + ("Fix: " + "; ".join(tips) + "." if tips else "Most can be waived by asking the bank."),
-            other_fees / months, 9)
+            other_fees / months, 9, "Avoidable fees and charges", money(other_fees, cur))
     for dup in a["duplicates"][:3]:
         when = f"on {dup['dates'][0]}" if dup["dates"][0] == dup["dates"][1] else f"({' and '.join(dup['dates'])})"
         add("duplicate", f"{dup['merchant']} charged {money(dup['amount'], cur)} twice {when} on "
             f"{dup['account']}. If it wasn't two purchases, raise a dispute with the {'bank' if reg != 'IN' else 'bank or card issuer'}.",
-            0, 8)
+            0, 8, f"{dup['merchant']} charged you twice {when}", money(dup["amount"], cur))
     subs = [r for r in a["recurring"] if r["category"] == "Subscriptions" and r["status"] == "active"]
     if subs:
         total = sum(r["monthly_cost"] for r in subs)
@@ -604,58 +606,67 @@ def build_insights(a: dict) -> list:
                  if reg == "IN" else " Check your card's or app store's subscription list for ones you've forgotten.")
         add("subscriptions", f"{len(uniq)} subscriptions cost about {money(total, cur)} a month "
             f"({money(total * 12, cur)} a year): {names}.{extra} Annual or family plans are usually 15–40% cheaper.",
-            total * 0.3, 6)
+            total * 0.3, 6, f"{len(uniq)} subscriptions running", money(total, cur) + "/mo")
     double = [r for r in a["recurring"] if r.get("also_on")]
     if double:
         names = sorted({r["merchant"] for r in double})
         add("double_billed", f"{', '.join(names)} {'is' if len(names) == 1 else 'are'} billed on more than one account. "
             "If that's the same service twice, cancel one.",
-            sum(r["monthly_cost"] for r in double) / 2, 7)
+            sum(r["monthly_cost"] for r in double) / 2, 7, f"{' and '.join(names)} billed on two accounts",
+            money(sum(r["monthly_cost"] for r in double) / 2, cur) + "/mo")
     for r in a["recurring"]:
         if r.get("price_change") and r["price_change"]["pct"] > 0:
             pc = r["price_change"]
             add("price_rise", f"{r['merchant']} went up from {money(pc['from'], cur)} to {money(pc['to'], cur)} "
-                f"({pc['pct']:.0%}). Worth checking whether the plan changed or a cheaper tier fits.", 0, 4)
+                f"({pc['pct']:.0%}). Worth checking whether the plan changed or a cheaper tier fits.", 0, 4,
+                f"{r['merchant']} got {pc['pct']:.0%} pricier", f"{money(pc['from'], cur)} → {money(pc['to'], cur)}")
     food = cats.get("Food & Dining", 0)
     if spend and food / spend > 0.12:
         delivery = " Delivery apps add platform, packaging and surge fees on top of menu prices." if reg == "IN" else ""
         add("food", f"Eating out and delivery is {food / spend:.0%} of spending ({money(food / months, cur)} a month)."
             f"{delivery} Cutting a quarter of orders saves about {money(food * 0.25 / months, cur)} a month.",
-            food * 0.25 / months, 5)
+            food * 0.25 / months, 5, "Eating out and delivery", money(food / months, cur) + "/mo")
     shop = cats.get("Shopping", 0)
     if spend and shop / spend > 0.15:
         add("shopping", f"Shopping is {shop / spend:.0%} of spending. A 48-hour wait before non-essential buys "
-            "and removing saved cards from shopping apps typically trims 10–20%.", shop * 0.15 / months, 5)
+            "and removing saved cards from shopping apps typically trims 10–20%.", shop * 0.15 / months, 5,
+            "Shopping adds up", money(shop / months, cur) + "/mo")
     trans = cats.get("Transport", 0)
     if spend and trans / spend > 0.12:
         add("transport", f"Transport is {trans / spend:.0%} of spending ({money(trans / months, cur)} a month). "
-            "A monthly pass, pooling or fewer short cab rides could help.", trans * 0.15 / months, 3)
+            "A monthly pass, pooling or fewer short cab rides could help.", trans * 0.15 / months, 3,
+            "Getting around", money(trans / months, cur) + "/mo")
     cash = cats.get("Cash", 0)
     if spend and cash / spend > 0.1:
         alt = "UPI or card" if reg == "IN" else "card"
-        add("cash", f"{money(cash, cur)} went out as cash, which can't be tracked. Paying by {alt} shows where it goes.", 0, 2)
+        add("cash", f"{money(cash, cur)} went out as cash, which can't be tracked. Paying by {alt} shows where it goes.", 0, 2,
+            "Cash you can't trace", money(cash, cur))
     unc = cats.get("Other", 0) + cats.get("Transfers", 0)
     if spend and unc / spend > 0.2:
         add("uncategorised", f"{unc / spend:.0%} of spending is transfers or uncategorised. Telling me what the large "
-            "ones are (rent, family support, splits) makes the advice sharper; I'll remember it as a rule.", 0, 2)
+            "ones are (rent, family support, splits) makes the advice sharper; I'll remember it as a rule.", 0, 2,
+            "Spending without a label", f"{unc / spend:.0%}")
     for b in a["budgets"]:
         if b["status"] in {"over", "at risk"}:
             add("budget", f"{b['category']} budget for {b['month']}: {money(b['spent'], cur)} of {money(b['limit'], cur)} used"
                 + (f", heading for {money(b['projected'], cur)}" if b["projected"] > b["spent"] else "") + ".",
-                0, 6)
+                0, 6, f"{b['category']} budget {'blown' if b['status'] == 'over' else 'at risk'}",
+                f"{money(b['spent'], cur)} of {money(b['limit'], cur)}")
     for an in a["anomalies"][:2]:
         add("unusual", f"Unusual: {an['merchant']} {money(an['amount'], cur)} on {an['date']} ({an['reason']}). "
-            "Check it was expected.", 0, 3)
+            "Check it was expected.", 0, 3, f"Unusual payment to {an['merchant']}", money(an["amount"], cur))
     for r in a["recurring"]:
         if r["status"] == "maybe stopped" and r["category"] == "Subscriptions":
-            add("stopped", f"{r['merchant']} hasn't charged since {r['last_seen']}. If you cancelled it, good; if not, it may have moved to another card.", 0, 1)
+            add("stopped", f"{r['merchant']} hasn't charged since {r['last_seen']}. If you cancelled it, good; if not, it may have moved to another card.", 0, 1,
+                f"{r['merchant']} went quiet", r["last_seen"])
     runway = a["runway_months"]
     if runway is not None and runway < 3:
         add("emergency", f"The bank balance covers about {runway:.1f} months of spending. Building towards 3–6 months "
-            "gives a buffer before investing more.", 0, 7)
+            "gives a buffer before investing more.", 0, 7, "A thin safety net", f"{runway:.1f} months")
     elif runway is not None and runway > 12 and reg == "IN":
         add("idle_cash", f"The bank balance covers {runway:.0f} months of spending. Cash beyond 6 months could earn more "
-            "in a sweep FD or liquid fund. This is general information, not investment advice.", 0, 2)
+            "in a sweep FD or liquid fund. This is general information, not investment advice.", 0, 2,
+            "Cash sitting idle", f"{runway:.0f} months")
     ins.sort(key=lambda i: (-i["priority"], -i["estimated_monthly_saving"]))
     for i in ins:
         i.pop("priority")

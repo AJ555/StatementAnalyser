@@ -161,43 +161,6 @@ def render_markdown(a: dict, problems: list) -> str:
 
 # ------------------------------------------------------------------- html --
 
-CSS = """
-.viz-root{color-scheme:light;--surface-1:#ffffff;--surface-2:#f6f6f4;--text-primary:#191919;--text-secondary:#666666;
---grid:#e4e4e4;--series-1:#257de0;--series-2:#f47230;--good:#008a17;--warn:#b56e00;--bad:#d23c3c;}
-@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .viz-root{color-scheme:dark;--surface-1:#191919;
---surface-2:#222222;--text-primary:#efefef;--text-secondary:#9c9c9c;--grid:#333333;--series-1:#338ced;--series-2:#e76624;
---good:#0aac23;--warn:#d28e05;--bad:#eb6263;}}
-:root[data-theme="dark"] .viz-root{color-scheme:dark;--surface-1:#191919;--surface-2:#222222;--text-primary:#efefef;
---text-secondary:#9c9c9c;--grid:#333333;--series-1:#338ced;--series-2:#e76624;--good:#0aac23;--warn:#d28e05;--bad:#eb6263;}
-body{margin:0}
-.viz-root{background:var(--surface-1);color:var(--text-primary);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
-min-height:100vh;padding:32px 20px}
-main{max-width:980px;margin:0 auto}
-h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:36px 0 12px}
-.sub{color:var(--text-secondary);margin:0 0 24px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
-.tile{background:var(--surface-2);border-radius:10px;padding:14px 16px}
-.tile .k{color:var(--text-secondary);font-size:13px}.tile .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--grid);vertical-align:top;white-space:nowrap}
-td.w{white-space:normal}.scroll{overflow-x:auto}
-th{color:var(--text-secondary);font-weight:500;font-size:13px}td.n,th.n{text-align:right}
-ol li{margin:0 0 8px}
-.badge{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:500}
-.badge::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
-.s-good,.s-ok,.s-on-track,.s-reached{color:var(--good)}.s-watch,.s-at-risk,.s-stretch{color:var(--warn)}
-.s-act,.s-over,.s-off-track{color:var(--bad)}.s-unknown{color:var(--text-secondary)}
-svg text{fill:var(--text-primary);font-size:12px}svg .muted{fill:var(--text-secondary)}
-svg .grid{stroke:var(--grid)}svg .bar1{fill:var(--series-1)}svg .bar2{fill:var(--series-2)}
-svg rect.hit{fill:transparent}svg g.mark:hover rect.bar1,svg g.mark:hover rect.bar2{opacity:.8}
-.legend{display:flex;gap:16px;color:var(--text-secondary);font-size:13px;margin:4px 0 8px}
-.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
-.legend .l1::before{background:var(--series-1)}.legend .l2::before{background:var(--series-2)}
-details{margin-top:8px}summary{cursor:pointer;color:var(--text-secondary)}
-.foot{color:var(--text-secondary);font-size:13px;margin-top:40px}
-"""
-
-
 def _rounded_bar(x, y, w, h, r=4, horizontal=False, cls="bar1"):
     """Rect with 4px rounded data end and square baseline end."""
     if w <= 0 or h <= 0:
@@ -210,62 +173,6 @@ def _rounded_bar(x, y, w, h, r=4, horizontal=False, cls="bar1"):
             f'H{x + w - r:.1f} Q{x + w:.1f},{y:.1f} {x + w:.1f},{y + r:.1f} V{y + h:.1f} Z"/>')
 
 
-def svg_category_bars(cats: list, cur: str) -> str:
-    cats = [c for c in cats if c["net"] > 0][:12]
-    if not cats:
-        return ""
-    label_w, val_w, width, row = 150, 120, 900, 30
-    plot = width - label_w - val_w
-    top = max(c["net"] for c in cats)
-    h = row * len(cats) + 8
-    out = [f'<svg viewBox="0 0 {width} {h}" width="100%" role="img" aria-label="Spending by category">']
-    for i, c in enumerate(cats):
-        y = i * row + 4
-        w = plot * c["net"] / top
-        tip = html.escape(f"{c['category']}: {money(c['net'], cur)} ({c['share']:.0%}), {c['count']} payments")
-        out.append(f'<g class="mark"><title>{tip}</title>'
-                   f'<rect class="hit" x="0" y="{y}" width="{width}" height="{row}"/>'
-                   f'<text x="{label_w - 10}" y="{y + 19}" text-anchor="end">{html.escape(c["category"])}</text>'
-                   + _rounded_bar(label_w, y + 5, w, 20, horizontal=True) +
-                   f'<text x="{label_w + w + 8:.1f}" y="{y + 19}">{html.escape(money(c["net"], cur))}'
-                   f'<tspan class="muted"> {c["share"]:.0%}</tspan></text></g>')
-    out.append("</svg>")
-    return "".join(out)
-
-
-def svg_monthly(months: list, cur: str) -> str:
-    if len(months) < 2:
-        return ""
-    width, height, left, bottom, top_pad = 900, 260, 70, 28, 12
-    plot_w, plot_h = width - left - 10, height - bottom - top_pad
-    vmax = max(max(m["spend"], m["income"]) for m in months) or 1
-    step = 10 ** max(len(str(int(vmax / 4))) - 1, 0)
-    nice = next(s * step for s in (1, 2, 2.5, 5, 10) if s * step * 4 >= vmax)
-    ticks = [nice * i for i in range(5)]
-    vmax = ticks[-1]
-    band = plot_w / len(months)
-    bw = min(24, band / 2 - 4)
-    out = [f'<svg viewBox="0 0 {width} {height}" width="100%" role="img" aria-label="Spending and money in by month">']
-    for tv in ticks:
-        y = top_pad + plot_h - plot_h * tv / vmax
-        out.append(f'<line class="grid" x1="{left}" x2="{width - 10}" y1="{y:.1f}" y2="{y:.1f}"/>'
-                   f'<text class="muted" x="{left - 8}" y="{y + 4:.1f}" text-anchor="end">{_short(tv, cur)}</text>')
-    for i, m in enumerate(months):
-        cx = left + band * i + band / 2
-        hs, hi = plot_h * m["spend"] / vmax, plot_h * m["income"] / vmax
-        base = top_pad + plot_h
-        tip = html.escape(f"{m['month']}{'' if m['complete'] else ' (partial)'}: spent {money(m['spend'], cur)}, "
-                          f"money in {money(m['income'], cur)}, net {money(m['net'], cur)}")
-        out.append(f'<g class="mark"><title>{tip}</title>'
-                   f'<rect class="hit" x="{cx - band / 2:.1f}" y="{top_pad}" width="{band:.1f}" height="{plot_h}"/>'
-                   + _rounded_bar(cx - bw - 1, base - hs, bw, hs, cls="bar1")
-                   + _rounded_bar(cx + 1, base - hi, bw, hi, cls="bar2")
-                   + f'<text class="muted" x="{cx:.1f}" y="{height - 8}" text-anchor="middle">'
-                   f'{m["month"]}{"*" if not m["complete"] else ""}</text></g>')
-    out.append("</svg>")
-    return "".join(out)
-
-
 def _short(v: float, cur: str = "") -> str:
     units = ((1e7, "Cr"), (1e5, "L"), (1e3, "k")) if cur == "INR" else ((1e6, "M"), (1e3, "k"))
     for div, suf in units:
@@ -274,100 +181,170 @@ def _short(v: float, cur: str = "") -> str:
     return f"{v:.0f}"
 
 
-def _badge(status: str) -> str:
-    return f'<span class="badge s-{status.replace(" ", "-")}">{STATUS_WORD.get(status, status)}</span>'
+DETAIL_CSS = r"""
+*{box-sizing:border-box}
+html{background:#0e0f12}
+body{margin:0;background:#0e0f12}
+.page{max-width:1040px;margin:0 auto;padding:56px 22px 80px;display:flex;flex-direction:column;gap:76px}
+.page>.story+.story{margin-top:0}
+.story .bars{display:flex;flex-direction:column;gap:4px}
+.story details.cat{border-radius:12px}
+.story details.cat[open]{background:var(--surface)}
+.story details.cat summary{list-style:none;display:grid;grid-template-columns:minmax(110px,170px) 1fr auto auto;gap:14px;align-items:center;
+ padding:10px 12px;border-radius:12px;cursor:pointer;min-height:44px}
+.story details.cat summary::-webkit-details-marker{display:none}
+.story details.cat summary:hover{background:var(--surface-2)}
+.story .track{height:14px;background:#1d1f25;border-radius:4px;overflow:hidden}
+.story .fill{display:block;height:100%;background:var(--accent);border-radius:0 4px 4px 0}
+.story .num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.story .pct{color:var(--muted);min-width:42px}
+.story details.cat ul{list-style:none;margin:0;padding:4px 12px 14px;display:flex;flex-direction:column;gap:6px}
+.story details.cat li{display:flex;justify-content:space-between;gap:12px;color:#cbc6ba;font-size:15px}
+.story .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.story .card{border:1px solid var(--line);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.story .card h3{margin:0;font-size:17px}
+.story .card.wide{grid-column:1/-1}
+.story .scroll{overflow-x:auto}
+.story table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px}
+.story th{font-weight:500;color:var(--muted);font-size:12.5px;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.story td{padding:10px;border-bottom:1px solid #1f2127;vertical-align:top}
+.story tbody tr:last-child td{border-bottom:0}
+.story .tag{font-size:12.5px;font-weight:600;white-space:nowrap}
+.story .t-good,.story .t-ok,.story .t-on-track,.story .t-reached{color:var(--good)}
+.story .t-watch,.story .t-at-risk,.story .t-stretch{color:var(--warn)}
+.story .t-act,.story .t-over,.story .t-off-track{color:var(--bad)}
+.story .t-unknown{color:var(--muted)}
+.story .mbars svg text{fill:var(--muted);font-size:12px}
+.story .key{display:flex;gap:16px;font-size:13px;color:var(--muted)}
+.story .key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.story .key .k1::before{background:var(--accent)}.story .key .k2::before{background:var(--in)}
+.story .note{font-size:13px;color:var(--muted);margin:0}
+.story footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:18px}
+"""
 
 
-WRAP_HEADERS = {"Notes", "Note", "Description", "Aim", "What", "Merchant"}
+def _tag(status: str) -> str:
+    return f'<span class="tag t-{status.replace(" ", "-")}">{STATUS_WORD.get(status, status)}</span>'
 
 
-def _table(headers, rows, numeric=()):
-    cls = ["n" if i in numeric else ("w" if h in WRAP_HEADERS else "") for i, h in enumerate(headers)]
-    th = "".join(f'<th class="{cls[i]}">{html.escape(h)}</th>' for i, h in enumerate(headers))
-    body = "".join("<tr>" + "".join(f'<td class="{cls[i]}">{c}</td>' for i, c in enumerate(r)) + "</tr>" for r in rows)
+def _rows(headers, rows, numeric=()):
+    th = "".join(f'<th scope="col"{" class=num" if i in numeric else ""}>{html.escape(h)}</th>' for i, h in enumerate(headers))
+    body = "".join("<tr>" + "".join(f'<td{" class=num" if i in numeric else ""}>{c}</td>' for i, c in enumerate(r)) + "</tr>"
+                   for r in rows)
     return f'<div class="scroll"><table><thead><tr>{th}</tr></thead><tbody>{body}</tbody></table></div>'
 
 
-def render_html(a: dict, problems: list) -> str:
-    cur, t = a["currency"], a["totals"]
-    m = lambda x: html.escape(money(x, cur))
-    e = html.escape
-    P = []
-    tiles = [("Spent", m(t["spend"])), ("Money in", m(t["income"])), ("Net", m(t["net"])),
-             ("Savings rate", pct(t["savings_rate"])), ("Typical month", m(t["monthly_avg_spend"]))]
-    if a["potential_monthly_saving"]:
-        tiles.append(("Possible saving / month", m(a["potential_monthly_saving"])))
-    P.append('<div class="tiles">' + "".join(f'<div class="tile"><div class="k">{k}</div><div class="v">{v}</div></div>'
-                                             for k, v in tiles) + "</div>")
-    if a["insights"]:
-        P.append("<h2>What to do</h2><ol>" + "".join(
-            f"<li>{e(i['insight'])}" + (f" <strong>Saves about {m(i['estimated_monthly_saving'])} a month.</strong>"
-                                        if i["estimated_monthly_saving"] else "") + "</li>" for i in a["insights"]) + "</ol>")
-    P.append("<h2>Financial health</h2>" + _table(["Measure", "You", "Status", "Aim"],
-             [[e(h["metric"]), e(h["display"]), _badge(h["status"]), e(h["target"])] for h in a["health"]]))
-    if a["forecast"]:
-        f = a["forecast"]
-        P.append(f"<h2>This month so far</h2><p>{e(f['month'])}, day {f['days_elapsed']} of {f['days_in_month']}: spent "
-                 f"{m(f['spent_so_far'])}, heading for about <strong>{m(f['projected_total'])}</strong> "
-                 f"(a usual month is {m(f['usual_month'])}).</p>")
-    if a["budgets"]:
-        P.append("<h2>Budgets</h2>" + _table(["Category", "Month", "Budget", "Spent", "Projected", "Status"],
-                 [[e(b["category"]), e(b["month"]), m(b["limit"]), m(b["spent"]), m(b["projected"]), _badge(b["status"])]
-                  for b in a["budgets"]], numeric=(2, 3, 4)))
-    P.append("<h2>Where the money went</h2>" + svg_category_bars(a["by_category"], cur))
-    P.append("<details><summary>Table view</summary>" + _table(["Category", "Spent", "Share", "Typical month"],
-             [[e(c["category"]), m(c["net"]), pct(c["share"]), m(c["monthly_avg"])] for c in a["by_category"]],
-             numeric=(1, 2, 3)) + "</details>")
+def _month_svg(months: list, cur: str) -> str:
+    if len(months) < 2:
+        return ""
+    W, H, left, bottom, top = 640, 230, 56, 26, 10
+    pw, ph = W - left - 8, H - bottom - top
+    vmax = max(max(m["spend"], m["income"]) for m in months) or 1
+    step = 10 ** max(len(str(int(vmax / 4))) - 1, 0)
+    nice = next(s * step for s in (1, 2, 2.5, 5, 10) if s * step * 4 >= vmax)
+    band = pw / len(months)
+    bw = min(22, band / 2 - 4)
+    out = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="Spending and money in by month">']
+    for i in range(5):
+        y = top + ph - ph * i / 4
+        out.append(f'<line x1="{left}" x2="{W - 8}" y1="{y:.1f}" y2="{y:.1f}" stroke="#24262c"/>'
+                   f'<text x="{left - 8}" y="{y + 4:.1f}" text-anchor="end">{_short(nice * i, cur)}</text>')
+    for i, m in enumerate(months):
+        cx = left + band * i + band / 2
+        hs, hi = ph * max(m["spend"], 0) / (nice * 4), ph * m["income"] / (nice * 4)
+        base = top + ph
+        tip = html.escape(f"{m['month']}{'' if m['complete'] else ' (partial)'}: spent {money(m['spend'], cur)}, "
+                          f"money in {money(m['income'], cur)}")
+        out.append(f'<g><title>{tip}</title>'
+                   + _rounded_bar(cx - bw - 1, base - hs, bw, hs, cls="b1").replace('class="b1"', 'fill="#f5b54a"')
+                   + _rounded_bar(cx + 1, base - hi, bw, hi, cls="b2").replace('class="b2"', 'fill="#7aa7ff"')
+                   + f'<text x="{cx:.1f}" y="{H - 6}" text-anchor="middle">{m["month"]}{"" if m["complete"] else "*"}</text></g>')
+    out.append("</svg>")
+    return "".join(out)
+
+
+def render_html(a: dict, problems: list, txns=None) -> str:
+    from sa_analysis import is_refund, is_spend, signed_spend, spend_cat
+    from sa_story import STORY_CSS, STORY_HTML, STORY_JS, story_json
+
+    cur, e = a["currency"], html.escape
+    m = lambda x: e(money(x, cur))
+    txns = [t for t in (txns or []) if t["currency"] == cur]
+    by_cat_merchant = {}
+    for t in txns:
+        if is_spend(t) or is_refund(t):
+            d = by_cat_merchant.setdefault(spend_cat(t), {})
+            d[t["merchant"]] = d.get(t["merchant"], 0.0) + signed_spend(t)
+    D = []
+    cats = [c for c in a["by_category"] if c["net"] > 0]
+    top = cats[0]["net"] if cats else 1
+    rows = []
+    for c in cats:
+        merchants = sorted(by_cat_merchant.get(c["category"], {}).items(), key=lambda kv: -kv[1])[:6]
+        inner = "".join(f"<li><span>{e(k)}</span><span class=num>{m(v)}</span></li>" for k, v in merchants)
+        rows.append(f'<details class="cat"><summary><span>{e(c["category"])}</span>'
+                    f'<span class="track"><span class="fill" style="width:{c["net"] / top * 100:.1f}%"></span></span>'
+                    f'<span class="num">{m(c["net"])}</span><span class="num pct">{c["share"]:.0%}</span></summary>'
+                    f'<ul>{inner or "<li>Details in transactions.csv</li>"}</ul></details>')
+    D.append('<section aria-labelledby="d-cat"><h2 id="d-cat">Where it went</h2>'
+             '<p class="sub">Tap a category to see who you paid.</p><div class="bars">' + "".join(rows) + "</div></section>")
     if len(a["by_month"]) > 1:
-        P.append('<h2>By month</h2><div class="legend"><span class="l1">Spent</span><span class="l2">Money in</span></div>'
-                 + svg_monthly(a["by_month"], cur)
-                 + ('<p class="sub">* partial month</p>' if any(not x["complete"] for x in a["by_month"]) else "")
-                 + "<details><summary>Table view</summary>" + _table(["Month", "Spent", "Money in", "Net"],
-                 [[e(x["month"]), m(x["spend"]), m(x["income"]), m(x["net"])] for x in a["by_month"]], numeric=(1, 2, 3))
-                 + "</details>")
-    P.append("<h2>Top merchants</h2>" + _table(["Merchant", "Category", "Times", "Total"],
-             [[e(x["merchant"]), e(x["category"]), x["count"], m(x["total"])] for x in a["top_merchants"]], numeric=(2, 3)))
+        mom = a.get("month_over_month")
+        moves = ""
+        if mom and mom["changes"]:
+            moves = (f'<p class="note">{e(mom["from"])} → {e(mom["to"])}: '
+                     + "; ".join(f'{e(c["category"])} {"+" if c["change"] > 0 else ""}{m(c["change"])}' for c in mom["changes"][:4]) + ".</p>")
+        D.append('<section aria-labelledby="d-mon"><h2 id="d-mon">Month by month</h2><div class="card mbars">'
+                 '<div class="key"><span class="k1">Spent</span><span class="k2">Money in</span></div>'
+                 + _month_svg(a["by_month"], cur)
+                 + ('<p class="note">* partial month</p>' if any(not x["complete"] for x in a["by_month"]) else "")
+                 + moves + "</div></section>")
+    cards = []
     if a["recurring"]:
-        rows = []
-        for r in a["recurring"]:
-            notes = []
-            if r.get("price_change"):
-                notes.append(f"price {money(r['price_change']['from'], cur)} → {money(r['price_change']['to'], cur)}")
-            if r.get("also_on"):
-                notes.append("also on " + ", ".join(r["also_on"]))
-            if r["status"] != "active":
-                notes.append(r["status"])
-            rows.append([e(r["merchant"]), e(r["category"]), e(r["cadence"]), m(r["typical_amount"]),
-                         m(r["monthly_cost"]), e(r["next_expected"] or "—"), e("; ".join(notes))])
-        P.append("<h2>Recurring payments</h2>" + _table(
-            ["Merchant", "Category", "How often", "Usual", "Per month", "Next", "Notes"], rows, numeric=(3, 4)))
+        rr = [[e(r["merchant"]), e(r["cadence"]), m(r["monthly_cost"]), e(r["next_expected"] or "—"),
+               e("; ".join(filter(None, [f"was {money(r['price_change']['from'], cur)}" if r.get("price_change") else "",
+                                         "also on " + ", ".join(r["also_on"]) if r.get("also_on") else "",
+                                         r["status"] if r["status"] != "active" else ""])))] for r in a["recurring"]]
+        cards.append('<div class="card wide"><h3>Recurring payments</h3>'
+                     + _rows(["Merchant", "How often", "Per month", "Next", "Notes"], rr, numeric=(2,)) + "</div>")
+    if a["budgets"]:
+        cards.append('<div class="card"><h3>Budgets</h3>' + _rows(["Category", "Spent", "Budget", "Status"],
+                     [[e(b["category"]), m(b["spent"]), m(b["limit"]), _tag(b["status"])] for b in a["budgets"]], numeric=(1, 2)) + "</div>")
+    cards.append('<div class="card"><h3>Financial health</h3>' + _rows(["Measure", "You", "Status"],
+                 [[e(h["metric"]), e(h["display"]), _tag(h["status"])] for h in a["health"]]) + "</div>")
     if a["fees"]["items"]:
-        P.append(f"<h2>Fees and charges: {m(a['fees']['total'])}</h2>" + _table(["Date", "Description", "Type", "Amount"],
-                 [[e(f["date"]), e(f["description"]), e(f["type"]), m(f["amount"])] for f in a["fees"]["items"]], numeric=(3,)))
-    if a["goals"]:
-        P.append("<h2>Goals</h2>" + _table(["Goal", "Target", "Saved", "By", "Needed a month", "Status"],
-                 [[e(g["name"]), m(g["target"]), m(g["saved"]), e(g["by"]), m(g["needed_per_month"]), _badge(g["status"])]
-                  for g in a["goals"]], numeric=(1, 2, 4))
-                 + f'<p class="sub">All goals together need {m(a["goals_summary"]["needed_per_month"])} a month; '
-                   f'a typical month leaves {m(a["goals_summary"]["average_surplus"])}. Earlier deadlines are funded first.</p>')
-    if a["anomalies"] or a["duplicates"]:
-        items = [f"<li>{e(x['date'])} {e(x['merchant'])} {m(x['amount'])}: {e(x['reason'])}</li>" for x in a["anomalies"]]
-        items += [f"<li>Possible duplicate: {e(x['merchant'])} {m(x['amount'])} on {e(' and '.join(x['dates']))}</li>"
-                  for x in a["duplicates"]]
-        P.append("<h2>Worth a look</h2><ul>" + "".join(items) + "</ul>")
+        cards.append(f'<div class="card wide"><h3>Fees and charges: {m(a["fees"]["total"])}</h3>' + _rows(["Date", "What", "Amount"],
+                     [[e(f["date"]), e(f["description"]), m(f["amount"])] for f in a["fees"]["items"]], numeric=(2,)) + "</div>")
+    debt = a["debt"]
+    if debt["cards"]:
+        cards.append('<div class="card"><h3>Cards</h3>' + _rows(["Card", "Total due", "Minimum", "Due"],
+                     [[e(c["account"] or ""), m(c["total_due"]) if c.get("total_due") is not None else "—",
+                       m(c["minimum_due"]) if c.get("minimum_due") is not None else "—", e(c.get("due_date") or "—")]
+                      for c in debt["cards"]], numeric=(1, 2)) + "</div>")
     tax = a.get("tax")
     if tax and tax["items"]:
-        P.append(f"<h2>Tax checklist ({e(tax['financial_year'])})</h2>" + _table(["Section", "What", "Paid", "Note"],
-                 [[e(x["section"]), e(x["item"]), m(x["total"]), e(x["note"])] for x in tax["items"]], numeric=(2,))
-                 + f'<p class="sub">{e(tax["caveat"])}</p>')
+        cards.append(f'<div class="card"><h3>Tax checklist ({e(tax["financial_year"])})</h3>' + _rows(["Section", "What", "Paid"],
+                     [[e(x["section"]), e(x["item"]), m(x["total"])] for x in tax["items"]], numeric=(2,))
+                     + f'<p class="note">{e(tax["caveat"])}</p></div>')
+    D.append('<section aria-labelledby="d-det"><h2 id="d-det">The details</h2><div class="grid2">' + "".join(cards) + "</div></section>")
     if problems:
-        P.append("<h2>Data checks</h2><ul>" + "".join(f"<li>{e(p)}</li>" for p in problems) + "</ul>")
-    head = (f"<h1>Money report</h1><p class=\"sub\">{e(', '.join(a['accounts']))} · {e(a['period']['from'])} to "
-            f"{e(a['period']['to'])}</p>")
+        D.append('<section aria-labelledby="d-chk"><h2 id="d-chk">Data checks</h2><ul class="more">'
+                 + "".join(f"<li>{e(p)}</li>" for p in problems) + "</ul></section>")
+    details = '<div class="story">' + "".join(D) + f'<footer>{e(DISCLAIMER)} Everything on this page stays on your computer.</footer></div>'
+    money_js = ("function(x){const S={INR:'₹',USD:'$',EUR:'€',GBP:'£',AED:'AED ',SGD:'S$',AUD:'A$',CAD:'C$',JPY:'¥'};"
+                "const c=" + json.dumps(cur) + ";const s=x<0?'-':'';x=Math.abs(x||0);const y=S[c]??(c+' ');"
+                "if(c==='INR'){let[w,f]=x.toFixed(2).split('.');const t=w.slice(-3);let h=w.slice(0,-3);"
+                "if(h)h=h.replace(/\\B(?=(\\d{2})+(?!\\d))/g,',')+',';return s+y+h+t+'.'+f;}"
+                "return s+y+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}")
     return ("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">"
-            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Money report</title>"
-            f"<style>{CSS}</style></head><body><div class=\"viz-root\"><main>{head}{''.join(P)}"
-            f"<p class=\"foot\">{e(DISCLAIMER)}</p></main></div></body></html>\n")
+            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"color-scheme\" content=\"dark\">"
+            f"<title>Money report · {e(a['period']['from'])} to {e(a['period']['to'])}</title>"
+            f"<style>{STORY_CSS}{DETAIL_CSS}</style></head><body><main class=\"page\">"
+            f"<noscript><p style=\"color:#ece9e2\">Turn on JavaScript to see the calendar and what-if tools; the details below work without it.</p></noscript>"
+            f"{STORY_HTML}{details}</main>"
+            f"<script id=\"story-data\" type=\"application/json\">{story_json(a, txns)}</script>"
+            f"<script>{STORY_JS}\nrenderStory(JSON.parse(document.getElementById('story-data').textContent),{money_js});</script>"
+            "</body></html>\n")
 
 
 # -------------------------------------------------------------------- csv --
@@ -391,7 +368,7 @@ def write_outputs(a: dict, txns: list, problems: list, out: Path, formats: set) 
         (out / "report.md").write_text(render_markdown(a, problems), encoding="utf-8")
         written.append(out / "report.md")
     if "html" in formats:
-        (out / "report.html").write_text(render_html(a, problems), encoding="utf-8")
+        (out / "report.html").write_text(render_html(a, problems, txns), encoding="utf-8")
         written.append(out / "report.html")
     if "json" in formats:
         data = dict(a, problems=problems, transactions=txns)

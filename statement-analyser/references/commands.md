@@ -61,8 +61,10 @@ currencies the report covers the most common one; pass `--currency` for others.
 Baselines (typical month, budgets, forecast, goals) always use full ledger history, not
 just the selected period.
 
-Writes `report.md`, `report.html`, `analysis.json` (everything, plus the selected
-transactions), `transactions.csv`, `categories.csv`, `months.csv` and `recurring.csv`.
+Writes `report.md`, `report.html` (the interactive Story: headline, daily calendar,
+leaks, what-if sliders, goal rings, then categories, months, recurring, budgets, health,
+fees, cards, tax and data checks; offline, no external fonts or scripts), `analysis.json`
+(everything, plus the selected transactions), `transactions.csv`, `categories.csv`, `months.csv` and `recurring.csv`.
 Prints a summary: totals, top categories, insights, health, forecast, problems and
 `written`.
 

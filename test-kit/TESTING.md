@@ -41,7 +41,7 @@ Expect:
 - Card fees (`ask fees --account 9999`): **₹1,319.05**, card rows only.
 - `ask search refund` shows both Amazon refunds as **Shopping**, not Income.
 - `view` writes `/tmp/sa-demo/dashboard.html`. Open it: the top card says **₹1,770.00** for Swiggy in October, the Explore tab shows the 3 rows, "Clear all" shows **₹1,70,121.75**, typing `@food-delivery` and choosing 2026-10 shows **₹3,145.00**, and clicking a row opens its details with "Ask Claude" prompts. Works in light and dark mode and on a phone.
-- Open `/tmp/sa-demo/report/report.html` in a browser. It has charts and works in light and dark mode.
+- Open `/tmp/sa-demo/report/report.html` in a browser. It opens on "₹1.7 lakh went out. ₹3.6 lakh came in." The calendar starts on 9 Dec (Star Health ₹18,400); tapping 7 Dec shows two Swiggy ₹1,260 rows. "Worth fixing" leads with card interest ₹486.30. Moving the eating-out slider changes the yearly figure and the goal date. The dashboard's Story tab shows the same view. Check it on a phone width too.
 
 Delete `/tmp/sa-demo` afterwards.
 
