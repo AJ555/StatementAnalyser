@@ -1,0 +1,274 @@
+{
+  "_note": "Made-up example data for testing. Not a real account.",
+  "statement": {
+    "type": "bank",
+    "institution": "Example Bank",
+    "account_last4": "0000",
+    "currency": "INR",
+    "period_start": "2026-10-01",
+    "period_end": "2026-11-30",
+    "opening_balance": 45000.0,
+    "closing_balance": 140016.3
+  },
+  "transactions": [
+    {
+      "date": "2026-10-01",
+      "description": "SALARY CREDIT ACME TECH PVT LTD",
+      "amount": 120000,
+      "direction": "credit",
+      "balance": 165000.0
+    },
+    {
+      "date": "2026-10-02",
+      "description": "UPI-LANDLORD RENT-XXXX4521@okaxis-RENT OCT",
+      "amount": 28000,
+      "direction": "debit",
+      "balance": 137000.0
+    },
+    {
+      "date": "2026-10-03",
+      "description": "UPI-SWIGGY-swiggy@icici-ORDER",
+      "amount": 412,
+      "direction": "debit",
+      "balance": 136588.0
+    },
+    {
+      "date": "2026-10-05",
+      "description": "NETFLIX.COM SUBSCRIPTION",
+      "amount": 649,
+      "direction": "debit",
+      "balance": 135939.0
+    },
+    {
+      "date": "2026-10-05",
+      "description": "SPOTIFY INDIA",
+      "amount": 119,
+      "direction": "debit",
+      "balance": 135820.0
+    },
+    {
+      "date": "2026-10-07",
+      "description": "POS BIGBASKET BANGALORE",
+      "amount": 3240,
+      "direction": "debit",
+      "balance": 132580.0
+    },
+    {
+      "date": "2026-10-09",
+      "description": "UPI-ZOMATO-zomato@hdfc",
+      "amount": 655,
+      "direction": "debit",
+      "balance": 131925.0
+    },
+    {
+      "date": "2026-10-10",
+      "description": "BESCOM ELECTRICITY BILL",
+      "amount": 1830,
+      "direction": "debit",
+      "balance": 130095.0
+    },
+    {
+      "date": "2026-10-11",
+      "description": "UBER INDIA TRIP",
+      "amount": 286,
+      "direction": "debit",
+      "balance": 129809.0
+    },
+    {
+      "date": "2026-10-12",
+      "description": "AMAZON PAY INDIA PURCHASE",
+      "amount": 4599,
+      "direction": "debit",
+      "balance": 125210.0
+    },
+    {
+      "date": "2026-10-14",
+      "description": "UPI-SWIGGY-swiggy@icici-ORDER",
+      "amount": 538,
+      "direction": "debit",
+      "balance": 124672.0
+    },
+    {
+      "date": "2026-10-15",
+      "description": "SIP ZERODHA MUTUAL FUND",
+      "amount": 10000,
+      "direction": "debit",
+      "balance": 114672.0
+    },
+    {
+      "date": "2026-10-16",
+      "description": "ATM CASH WITHDRAWAL",
+      "amount": 3000,
+      "direction": "debit",
+      "balance": 111672.0
+    },
+    {
+      "date": "2026-10-18",
+      "description": "AIRTEL POSTPAID BILL",
+      "amount": 599,
+      "direction": "debit",
+      "balance": 111073.0
+    },
+    {
+      "date": "2026-10-20",
+      "description": "UPI-ZOMATO-zomato@hdfc",
+      "amount": 720,
+      "direction": "debit",
+      "balance": 110353.0
+    },
+    {
+      "date": "2026-10-22",
+      "description": "CREDIT CARD PAYMENT HDFC CARD",
+      "amount": 18450,
+      "direction": "debit",
+      "balance": 91903.0
+    },
+    {
+      "date": "2026-10-25",
+      "description": "SMS ALERT CHARGES",
+      "amount": 15,
+      "direction": "debit",
+      "balance": 91888.0
+    },
+    {
+      "date": "2026-10-25",
+      "description": "GST ON SMS CHARGES",
+      "amount": 2.7,
+      "direction": "debit",
+      "balance": 91885.3
+    },
+    {
+      "date": "2026-10-28",
+      "description": "CULT.FIT GYM MEMBERSHIP",
+      "amount": 1499,
+      "direction": "debit",
+      "balance": 90386.3
+    },
+    {
+      "date": "2026-11-01",
+      "description": "SALARY CREDIT ACME TECH PVT LTD",
+      "amount": 120000,
+      "direction": "credit",
+      "balance": 210386.3
+    },
+    {
+      "date": "2026-11-02",
+      "description": "UPI-LANDLORD RENT-XXXX4521@okaxis-RENT NOV",
+      "amount": 28000,
+      "direction": "debit",
+      "balance": 182386.3
+    },
+    {
+      "date": "2026-11-04",
+      "description": "UPI-SWIGGY-swiggy@icici-ORDER",
+      "amount": 389,
+      "direction": "debit",
+      "balance": 181997.3
+    },
+    {
+      "date": "2026-11-05",
+      "description": "NETFLIX.COM SUBSCRIPTION",
+      "amount": 649,
+      "direction": "debit",
+      "balance": 181348.3
+    },
+    {
+      "date": "2026-11-05",
+      "description": "SPOTIFY INDIA",
+      "amount": 119,
+      "direction": "debit",
+      "balance": 181229.3
+    },
+    {
+      "date": "2026-11-06",
+      "description": "UPI-BLINKIT-blinkit@ybl",
+      "amount": 1876,
+      "direction": "debit",
+      "balance": 179353.3
+    },
+    {
+      "date": "2026-11-08",
+      "description": "UPI-SWIGGY-swiggy@icici-ORDER",
+      "amount": 612,
+      "direction": "debit",
+      "balance": 178741.3
+    },
+    {
+      "date": "2026-11-09",
+      "description": "UBER INDIA TRIP",
+      "amount": 342,
+      "direction": "debit",
+      "balance": 178399.3
+    },
+    {
+      "date": "2026-11-10",
+      "description": "BESCOM ELECTRICITY BILL",
+      "amount": 1710,
+      "direction": "debit",
+      "balance": 176689.3
+    },
+    {
+      "date": "2026-11-12",
+      "description": "FLIPKART INTERNET PURCHASE",
+      "amount": 2299,
+      "direction": "debit",
+      "balance": 174390.3
+    },
+    {
+      "date": "2026-11-15",
+      "description": "SIP ZERODHA MUTUAL FUND",
+      "amount": 10000,
+      "direction": "debit",
+      "balance": 164390.3
+    },
+    {
+      "date": "2026-11-17",
+      "description": "UPI-ZOMATO-zomato@hdfc",
+      "amount": 845,
+      "direction": "debit",
+      "balance": 163545.3
+    },
+    {
+      "date": "2026-11-18",
+      "description": "AIRTEL POSTPAID BILL",
+      "amount": 599,
+      "direction": "debit",
+      "balance": 162946.3
+    },
+    {
+      "date": "2026-11-20",
+      "description": "BOOKMYSHOW TICKETS",
+      "amount": 780,
+      "direction": "debit",
+      "balance": 162166.3
+    },
+    {
+      "date": "2026-11-22",
+      "description": "CREDIT CARD PAYMENT HDFC CARD",
+      "amount": 21300,
+      "direction": "debit",
+      "balance": 140866.3
+    },
+    {
+      "date": "2026-11-25",
+      "description": "AMAZON REFUND REVERSAL",
+      "amount": 899,
+      "direction": "credit",
+      "balance": 141765.3
+    },
+    {
+      "date": "2026-11-28",
+      "description": "CULT.FIT GYM MEMBERSHIP",
+      "amount": 1499,
+      "direction": "debit",
+      "balance": 140266.3
+    },
+    {
+      "date": "2026-11-29",
+      "description": "MIN BAL CHARGES",
+      "amount": 250,
+      "direction": "debit",
+      "balance": 140016.3
+    }
+  ]
+}
