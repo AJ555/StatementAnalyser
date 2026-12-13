@@ -11,7 +11,7 @@ if (-not $py) { Write-Error "Python not found. Install Python 3.8+ first."; exit
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
 $target = Join-Path $dest "statement-analyser"
 if (Test-Path $target) { Remove-Item -Recurse -Force $target }
-Copy-Item -Recurse (Join-Path $here "statement-analyser") $target
+Copy-Item -Recurse (Join-Path $here "skills\statement-analyser") $target
 Write-Host "Installed to $target"
 & $py.Source (Join-Path $target "scripts\finance.py") check (Join-Path $target "assets\sample_bank_statement.json") | Out-Null
 if ($LASTEXITCODE -eq 0) { Write-Host "Self-check passed. Restart Claude Code to pick up the skill." }

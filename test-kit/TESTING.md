@@ -6,7 +6,7 @@ Everything here is made up. No real account, card or person appears in it.
 - `samples/sample-bank-statement.pdf`: two months of a bank statement (Oct–Nov 2026), account ••0000
 - `samples/sample-credit-card-statement.pdf`: one card statement (24 Oct–23 Nov 2026), card ••9999
 - `samples/sample-credit-card-scan.jpg`: the same card statement as a slightly tilted scan
-- `../statement-analyser/assets/`: the same data as JSON, plus `sample_bank_export.csv`, a December CSV export for ••0000 that overlaps the JSON by two days
+- `../skills/statement-analyser/assets/`: the same data as JSON, plus `sample_bank_export.csv`, a December CSV export for ••0000 that overlaps the JSON by two days
 
 ## 1. Before you start
 - Python 3.8 or newer (`python3 --version`; on Windows `python --version`). No packages to install.

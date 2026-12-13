@@ -8,7 +8,7 @@ if [ "${1:-}" = "--project" ]; then DEST="$PWD/.claude/skills"; else DEST="$HOME
 command -v python3 >/dev/null || { echo "python3 not found. Install Python 3.8+ first."; exit 1; }
 mkdir -p "$DEST"
 rm -rf "$DEST/statement-analyser"
-cp -R "$HERE/statement-analyser" "$DEST/statement-analyser"
+cp -R "$HERE/skills/statement-analyser" "$DEST/statement-analyser"
 echo "Installed to $DEST/statement-analyser"
 python3 "$DEST/statement-analyser/scripts/finance.py" check "$DEST/statement-analyser/assets/sample_bank_statement.json" >/dev/null \
   && echo "Self-check passed. Restart Claude Code to pick up the skill."

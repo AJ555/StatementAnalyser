@@ -34,11 +34,23 @@ It's pure Python standard library: no API keys, no cloud, no data leaves your co
 
 ## Install
 
-**Claude Code:** clone this repo and run `bash install.sh` (macOS/Linux) or
-`powershell -ExecutionPolicy Bypass -File install.ps1` (Windows), then restart Claude Code.
+**Claude Code (plugin marketplace):**
+```
+/plugin marketplace add AJ555/StatementAnalyser
+/plugin install statement-analyser@aj555-skills
+```
 
-**Upload (Agensi, claude.ai, other agents):** run `python3 build.py` and upload
-`dist/statement-analyser.zip`, or copy the `statement-analyser/` folder into your agent's skills folder.
+**Any agent that supports skills (Claude Code, Codex, Cursor, Gemini CLI and others):**
+```bash
+npx skills add AJ555/StatementAnalyser        # add -g to install for all your projects
+```
+
+**Manual:** clone this repo and run `bash install.sh` (macOS/Linux) or
+`powershell -ExecutionPolicy Bypass -File install.ps1` (Windows), then restart Claude Code.
+Or copy the `skills/statement-analyser/` folder into your agent's skills folder.
+
+**Upload (claude.ai, Agensi and other skill stores):** run `python3 build.py` and upload
+`dist/statement-analyser.zip`. It holds one folder, `statement-analyser/`, with `SKILL.md` inside.
 
 Requires Python 3.8 or newer.
 
@@ -51,12 +63,12 @@ pinned to the dashboard with the transactions behind it; reload the page to see 
 
 The script also works on its own:
 ```bash
-python3 statement-analyser/scripts/finance.py import statement.csv --institution "HDFC Bank" --last4 1234
-python3 statement-analyser/scripts/finance.py report
-python3 statement-analyser/scripts/finance.py ask total --category food --month 2026-11
-python3 statement-analyser/scripts/finance.py view --merchant @food-delivery --month 2026-11 --title "Food delivery in November"
+python3 skills/statement-analyser/scripts/finance.py import statement.csv --institution "HDFC Bank" --last4 1234
+python3 skills/statement-analyser/scripts/finance.py report
+python3 skills/statement-analyser/scripts/finance.py ask total --category food --month 2026-11
+python3 skills/statement-analyser/scripts/finance.py view --merchant @food-delivery --month 2026-11 --title "Food delivery in November"
 ```
-See [`statement-analyser/references/commands.md`](statement-analyser/references/commands.md) for every command.
+See [`skills/statement-analyser/references/commands.md`](skills/statement-analyser/references/commands.md) for every command.
 
 ## Privacy
 - Runs locally and offline. Nothing is uploaded unless you approve a hosted parser for an unreadable PDF.
@@ -68,15 +80,16 @@ This is spending analysis, not financial, tax or investment advice.
 
 ## Repository layout
 ```
-statement-analyser/   the skill (this is what gets zipped and uploaded)
-  SKILL.md            instructions the agent follows
-  scripts/            finance.py CLI and its modules
-  references/         commands, question recipes, JSON schema, categories, extraction prompt
-  assets/             made-up sample statements (JSON, CSV)
-tests/                unit tests (python3 -m unittest discover -s tests)
-test-kit/             sample PDFs and a manual test guide (TESTING.md)
-build.py              builds dist/statement-analyser.zip
-install.sh / .ps1     installs the skill for Claude Code
+skills/statement-analyser/  the skill (this is what gets installed, zipped and uploaded)
+  SKILL.md                  instructions the agent follows
+  scripts/                  finance.py CLI and its modules
+  references/               commands, question recipes, JSON schema, categories, extraction prompt
+  assets/                   made-up sample statements (JSON, CSV)
+.claude-plugin/             Claude Code plugin and marketplace manifests
+tests/                      unit tests (python3 -m unittest discover -s tests)
+test-kit/                   sample PDFs and a manual test guide (TESTING.md)
+build.py                    builds dist/statement-analyser.zip
+install.sh / .ps1           installs the skill for Claude Code
 ```
 
 ## Licence

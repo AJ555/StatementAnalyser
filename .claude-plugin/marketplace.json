@@ -1,0 +1,21 @@
+{
+  "name": "aj555-skills",
+  "owner": {
+    "name": "Ajayveer Singh Pasricha",
+    "url": "https://github.com/AJ555"
+  },
+  "description": "Agent skills by AJ555.",
+  "plugins": [
+    {
+      "name": "statement-analyser",
+      "source": "./",
+      "description": "Personal finance analyst for bank and credit card statements (PDF, scan, CSV or Excel). Builds a private local ledger, categorises spending, finds subscriptions, fees and duplicate charges, tracks budgets and goals, and answers money questions with exact figures. Runs offline, no API keys.",
+      "category": "productivity",
+      "tags": [
+        "finance",
+        "bank-statement",
+        "budgeting"
+      ]
+    }
+  ]
+}

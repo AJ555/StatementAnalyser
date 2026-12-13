@@ -12,7 +12,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1] / "statement-analyser"
+ROOT = Path(__file__).resolve().parents[1] / "skills" / "statement-analyser"
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import finance  # noqa: E402
