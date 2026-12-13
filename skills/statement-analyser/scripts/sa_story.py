@@ -8,13 +8,12 @@ date), and goal rings. Self-contained: no network, no external fonts or scripts.
 from __future__ import annotations
 
 import calendar as _cal
-import json
 import re
 from collections import defaultdict
 from datetime import date, timedelta
 
 from sa_analysis import DISCRETIONARY, is_refund, is_spend, signed_spend, spend_cat
-from sa_core import money
+from sa_core import money, script_json
 
 LEVER_LABELS = {"Food & Dining": "ordered and ate out", "Shopping": "shopped", "Entertainment": "spent on going out",
                 "Travel": "spent on travel", "Personal Care": "spent on personal care"}
@@ -160,7 +159,7 @@ def _toggle_label(i: dict) -> str:
 
 
 def story_json(a: dict, txns: list) -> str:
-    return json.dumps(story_data(a, txns), ensure_ascii=False, default=str).replace("</", "<\\/")
+    return script_json(story_data(a, txns), default=str)
 
 
 # Dark and light palettes, shared with the dashboard. Each colour pair was picked for

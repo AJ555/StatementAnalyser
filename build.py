@@ -14,7 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SKILL = ROOT / "skills" / "statement-analyser"
 DIST = ROOT / "dist"
-SKIP = {"__pycache__", ".DS_Store", "finance-ledger", "statement-report"}
+# Only these go in the zip, so a stray ledger, report, .env or symlink in the folder never ships.
+ALLOW = ["SKILL.md", "scripts/*.py", "references/*.md", "assets/*.json", "assets/*.csv"]
 
 
 def check_skill_md() -> str:
@@ -41,8 +42,14 @@ def main() -> int:
             sys.exit("tests failed; zip not built")
     DIST.mkdir(exist_ok=True)
     out = DIST / "statement-analyser.zip"
-    files = sorted(p for p in SKILL.rglob("*") if p.is_file() and not (set(p.relative_to(SKILL).parts) & SKIP)
-                   and p.suffix != ".pyc")
+    files = sorted({p for pattern in ALLOW for p in SKILL.glob(pattern)})
+    links = [p for p in files if p.is_symlink()]
+    if links:
+        sys.exit("refusing to pack symlinks: " + ", ".join(str(p.relative_to(ROOT)) for p in links))
+    extra = sorted(str(p.relative_to(SKILL)) for p in SKILL.rglob("*")
+                   if p.is_file() and p not in files and "__pycache__" not in p.parts and p.name != ".DS_Store")
+    if extra:
+        print("left out of the zip (not on the allowlist): " + ", ".join(extra))
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for p in files:
             z.write(p, Path(SKILL.name) / p.relative_to(SKILL))

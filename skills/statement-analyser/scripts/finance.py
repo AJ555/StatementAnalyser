@@ -23,7 +23,6 @@ from __future__ import annotations
 import argparse
 import json
 import shlex
-import shutil
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -350,12 +349,15 @@ def cmd_ledger(args) -> int:
         emit(refreshed(led, {"removed_transactions": n}))
     elif args.action == "delete":
         if not args.yes:
-            return fail("this deletes the whole ledger folder; repeat with --yes once the user has confirmed")
+            return fail("this deletes the ledger (its files, then the folder if empty); repeat with --yes once the user has confirmed")
         if not led.dir.exists():
             emit({"deleted": False, "ledger": str(led.dir), "note": "there is no ledger folder here; nothing was deleted"})
             return 0
-        shutil.rmtree(led.dir)
-        emit({"deleted": True, "ledger": str(led.dir)})
+        if not led.exists():
+            return fail(f"{led.dir} holds no ledger.json, so it isn't a StatementAnalyser ledger; nothing was deleted")
+        removed, kept = led.delete_files()
+        emit({"deleted": not kept, "ledger": str(led.dir), "files_removed": removed,
+              **({"kept": kept, "note": "other files in this folder were left alone"} if kept else {})})
     return 0
 
 

@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import csv
 import html
+import io
 import json
-import os
 from pathlib import Path
 
-from sa_core import money
+from sa_core import money, private_dir, safe_cell, script_json, write_private
 
 DISCLAIMER = ("Figures come only from the statements provided. This is spending analysis, "
               "not financial, tax or investment advice.")
@@ -366,7 +366,7 @@ def render_html(a: dict, problems: list, txns=None) -> str:
                  + "".join(f"<li>{e(p)}</li>" for p in problems) + "</ul></section>")
     details = '<div class="story">' + "".join(D) + f'<footer>{e(DISCLAIMER)} Everything on this page stays on your computer.</footer></div>'
     money_js = ("function(x){const S={INR:'₹',USD:'$',EUR:'€',GBP:'£',AED:'AED ',SGD:'S$',AUD:'A$',CAD:'C$',JPY:'¥'};"
-                "const c=" + json.dumps(cur) + ";const s=x<0?'-':'';x=Math.abs(x||0);const y=S[c]??(c+' ');"
+                "const c=" + script_json(cur) + ";const s=x<0?'-':'';x=Math.abs(x||0);const y=S[c]??(c+' ');"
                 "if(c==='INR'){let[w,f]=x.toFixed(2).split('.');const t=w.slice(-3);let h=w.slice(0,-3);"
                 "if(h)h=h.replace(/\\B(?=(\\d{2})+(?!\\d))/g,',')+',';return s+y+h+t+'.'+f;}"
                 "return s+y+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}")
@@ -392,48 +392,31 @@ TXN_FIELDS = ["date", "description", "merchant", "category", "direction", "amoun
 
 
 def write_csv(path: Path, rows: list, fields: list) -> None:
-    with path.open("w", newline="", encoding="utf-8-sig") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore")
-        w.writeheader()
-        for r in rows:
-            w.writerow(r)
-
-
-def _private(paths: list) -> None:
-    """Reports hold transactions, so keep them readable by the owner only, like the ledger."""
-    for p in paths:
-        try:
-            os.chmod(p, 0o600)
-        except OSError:
-            pass
+    """CSV for Excel or Sheets: owner-only, and no cell can run as a formula."""
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=fields, extrasaction="ignore")
+    w.writeheader()
+    for r in rows:
+        w.writerow({k: safe_cell(v) for k, v in r.items()})
+    write_private(path, buf.getvalue(), encoding="utf-8-sig", newline="")
 
 
 def write_outputs(a: dict, txns: list, problems: list, out: Path, formats: set) -> list:
-    out.mkdir(parents=True, exist_ok=True)
-    try:
-        os.chmod(out, 0o700)
-    except OSError:
-        pass
-    old_umask = os.umask(0o077)  # new files are created owner-only
-    try:
-        written = _write_all(a, txns, problems, out, formats)
-    finally:
-        os.umask(old_umask)
-    _private(written)  # files from an earlier run keep their old mode, so set it again
-    return [str(p) for p in written]
+    private_dir(out)  # reports hold transactions: owner-only, like the ledger
+    return [str(p) for p in _write_all(a, txns, problems, out, formats)]
 
 
 def _write_all(a: dict, txns: list, problems: list, out: Path, formats: set) -> list:
     written = []
     if "md" in formats:
-        (out / "report.md").write_text(render_markdown(a, problems), encoding="utf-8")
+        write_private(out / "report.md", render_markdown(a, problems))
         written.append(out / "report.md")
     if "html" in formats:
-        (out / "report.html").write_text(render_html(a, problems, txns), encoding="utf-8")
+        write_private(out / "report.html", render_html(a, problems, txns))
         written.append(out / "report.html")
     if "json" in formats:
         data = dict(a, problems=problems, transactions=txns)
-        (out / "analysis.json").write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+        write_private(out / "analysis.json", json.dumps(data, indent=2, ensure_ascii=False))
         written.append(out / "analysis.json")
     if "csv" in formats:
         write_csv(out / "transactions.csv", txns, TXN_FIELDS)

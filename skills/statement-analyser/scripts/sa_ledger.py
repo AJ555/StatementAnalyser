@@ -22,7 +22,7 @@ from xml.etree import ElementTree as ET
 
 from sa_core import (CATEGORIES, categorise, derive_merchant, excel_serial_to_date,
                      guess_date_order, last4, mask_digits, parse_date, parse_number,
-                     REFUND, refund_category, rule_matches)
+                     private_dir, REFUND, refund_category, rule_matches, write_private)
 
 LEDGER_VERSION = 2
 
@@ -41,14 +41,7 @@ def read_json(path: Path, default):
 
 
 def write_json(path: Path, data) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    try:
-        os.chmod(tmp, 0o600)
-    except OSError:
-        pass
-    os.replace(tmp, path)
+    write_private(path, json.dumps(data, indent=2, ensure_ascii=False))
 
 
 class Ledger:
@@ -71,8 +64,26 @@ class Ledger:
     def exists(self) -> bool:
         return (self.dir / "ledger.json").exists()
 
+    OWN_FILES = (".gitignore", "ledger.json", "rules.json", "budgets.json", "goals.json",
+                 "view-state.json", "dashboard.html", "dashboard.tmp")
+
+    def delete_files(self):
+        """Delete only the files this skill writes, then the folder if it's empty.
+        Returns (removed, kept) file names."""
+        removed = []
+        for p in sorted(self.dir.iterdir()):
+            own = p.name in self.OWN_FILES or (p.name.startswith(".sa-") and p.name.endswith(".tmp")) \
+                or (p.name.endswith(".json.tmp") and p.name[:-4] in self.OWN_FILES)
+            if own and (p.is_symlink() or p.is_file()):
+                p.unlink()
+                removed.append(p.name)
+        kept = sorted(p.name for p in self.dir.iterdir())
+        if not kept:
+            self.dir.rmdir()
+        return removed, kept
+
     def save(self, what=("ledger", "rules", "budgets", "goals")) -> None:
-        self.dir.mkdir(parents=True, exist_ok=True)
+        private_dir(self.dir)
         gi = self.dir / ".gitignore"
         if not gi.exists():  # keep financial data out of any repo by accident
             gi.write_text("*\n", encoding="utf-8")
@@ -176,7 +187,11 @@ def read_statement(path: Path, opts: dict):
         delim = "\t" if suffix == ".tsv" else None
         return read_table(_csv_rows(text, delim), path, opts)
     if suffix in {".xlsx", ".xlsm"}:
-        return read_table(xlsx_rows(path), path, opts)
+        try:
+            grid = xlsx_rows(path)
+        except ValueError as e:
+            return {}, [], [f"{path.name}: {e}"]
+        return read_table(grid, path, opts)
     if suffix == ".xls":
         return {}, [], [f"{path.name}: old .xls files aren't supported; open it and save as CSV or .xlsx"]
     if suffix in {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".heic", ".tif", ".tiff"}:
@@ -222,17 +237,36 @@ def xlsx_rows(path: Path) -> list:
     """Read the first worksheet of an .xlsx with the standard library."""
     ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
           "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships"}
+    try:
+        return _xlsx_rows(path, ns)
+    except (ET.ParseError, zipfile.BadZipFile, KeyError, IndexError, ValueError) as e:
+        raise ValueError(f"could not read this .xlsx file ({type(e).__name__}); "
+                         "save it again from Excel or export it as CSV") from None
+
+
+XLSX_MAX_BYTES = 50 * 1024 * 1024   # uncompressed size of any part we read
+XLSX_MAX_COLS = 200
+XLSX_MAX_ROWS = 100_000
+
+
+def _read_part(z, name: str) -> bytes:
+    if z.getinfo(name).file_size > XLSX_MAX_BYTES:
+        raise ValueError(f"{name} is too large to be a statement")
+    return z.read(name)
+
+
+def _xlsx_rows(path: Path, ns: dict) -> list:
     with zipfile.ZipFile(path) as z:
         names = set(z.namelist())
         shared = []
         if "xl/sharedStrings.xml" in names:
-            root = ET.fromstring(z.read("xl/sharedStrings.xml"))
+            root = ET.fromstring(_read_part(z, "xl/sharedStrings.xml"))
             for si in root.findall("m:si", ns):
                 shared.append("".join(t.text or "" for t in si.iter(f"{{{ns['m']}}}t")))
         sheet = "xl/worksheets/sheet1.xml"
         try:
-            wb = ET.fromstring(z.read("xl/workbook.xml"))
-            rels = ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))
+            wb = ET.fromstring(_read_part(z, "xl/workbook.xml"))
+            rels = ET.fromstring(_read_part(z, "xl/_rels/workbook.xml.rels"))
             first = wb.find("m:sheets/m:sheet", ns)
             rid = first.get(f"{{{ns['r']}}}id")
             for rel in rels:
@@ -241,15 +275,19 @@ def xlsx_rows(path: Path) -> list:
                     sheet = target if target.startswith("xl/") else "xl/" + target
         except (KeyError, AttributeError, ET.ParseError):
             pass
-        root = ET.fromstring(z.read(sheet))
+        root = ET.fromstring(_read_part(z, sheet))
     out = []
     for row in root.iter(f"{{{ns['m']}}}row"):
+        if len(out) >= XLSX_MAX_ROWS:
+            raise ValueError("too many rows to be a statement")
         cells = {}
         for c in row.findall("m:c", ns):
             ref = c.get("r", "")
             col = 0
-            for ch in re.match(r"[A-Z]*", ref).group(0):
+            for ch in re.match(r"[A-Z]*", ref).group(0)[:3]:
                 col = col * 26 + ord(ch) - 64
+            if col > XLSX_MAX_COLS:
+                continue  # far-right cells are never statement columns
             t = c.get("t")
             v = c.find("m:v", ns)
             if t == "s" and v is not None:
@@ -437,10 +475,19 @@ def account_label(meta: dict) -> str:
     return f"{name} ••{l4}" if l4 else name
 
 
+STATEMENT_FIELDS = {"type", "institution", "account_last4", "currency", "period_start", "period_end",
+                    "opening_balance", "closing_balance", "total_due", "minimum_due", "due_date"}
+
+
 def normalise(meta: dict, rows: list, source: str, rules: list, opts: dict, hints=None):
     """Validate raw rows into ledger transactions. Returns (meta, txns, problems)."""
     problems = []
-    meta = {k: v for k, v in meta.items() if not k.startswith("_")}
+    # Keep only the statement fields the skill uses, so a full card number, customer id
+    # or address the statement JSON happens to carry never reaches the ledger.
+    meta = {k: v for k, v in meta.items() if k in STATEMENT_FIELDS}
+    for k in ("institution", "period_start", "period_end", "due_date"):
+        if meta.get(k) is not None:
+            meta[k] = mask_digits(str(meta[k]))[:80]
     for k in ("type", "institution", "currency"):
         if opts.get(k):
             meta[k] = opts[k]
@@ -458,7 +505,11 @@ def normalise(meta: dict, rows: list, source: str, rules: list, opts: dict, hint
     if not meta.get("currency"):
         problems.append(f"{source}: currency not given; assuming INR (pass --currency to change)")
         meta["currency"] = "INR"
-    meta["currency"] = str(meta["currency"]).upper()
+    meta["currency"] = str(meta["currency"]).strip().upper()
+    if not re.fullmatch(r"[A-Z]{3}", meta["currency"]):
+        problems.append(f"{source}: currency should be a 3-letter code like INR or USD "
+                        f"(got {meta['currency'][:20]!r}); assuming INR")
+        meta["currency"] = "INR"
     if meta.get("account_last4"):
         meta["account_last4"] = last4(meta["account_last4"])
     meta["account"] = account_key(meta)

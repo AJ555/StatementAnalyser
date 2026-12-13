@@ -468,6 +468,70 @@ class StoryTests(TempLedger):
             self.cli("report", "--out", out_dir, "--format", "md")
             self.assertEqual(stat.S_IMODE((out_dir / "report.md").stat().st_mode), 0o600)
 
+    def test_security_review_fixes(self):
+        from sa_core import safe_cell, script_json
+        evil = self.tmp / "evil.json"
+        evil.write_text(json.dumps({
+            "statement": {"type": "bank", "account_last4": "4321", "currency": "inr</script><img onerror=x>",
+                          "customer_id": "CUST99887766", "address": "1 Secret Street", "card_no": "4111111111111111"},
+            "transactions": [
+                {"date": "2026-11-02", "description": "</script><img src=x onerror=alert(2)> <!--<script>",
+                 "amount": 100, "direction": "debit"},
+                {"date": "2026-11-03", "description": "=HYPERLINK(1) card 4111-1111-1111-1111 on 2026-11-03",
+                 "amount": 200, "direction": "debit"}]}), encoding="utf-8")
+        ledger = self.tmp / "evil-ledger"
+        _, out = run("--ledger", ledger, "import", evil)
+        self.assertTrue(any("3-letter code" in p for p in out["problems"]))
+        data = json.loads((ledger / "ledger.json").read_text(encoding="utf-8"))
+        stmt = data["statements"][0]
+        for k in ("customer_id", "address", "card_no"):
+            self.assertNotIn(k, stmt)
+        self.assertEqual(stmt["currency"], "INR")
+        descs = [t["description"] for t in data["transactions"]]
+        self.assertIn("card XXXX1111 on 2026-11-03", descs[1])  # dashed card masked, date kept
+        rep = self.tmp / "evil-report"
+        run("--ledger", ledger, "report", "--out", rep)
+        run("--ledger", ledger, "view")
+        for page in (rep / "report.html", ledger / "dashboard.html"):
+            text = page.read_text(encoding="utf-8")
+            self.assertNotIn("<img", text, page.name)
+            self.assertNotIn("<!--<script>", text, page.name)
+        csv_text = (rep / "transactions.csv").read_text(encoding="utf-8-sig")
+        self.assertIn("'=HYPERLINK", csv_text)
+        self.assertEqual(script_json("</script>\u2028&"), '"\\u003c/script\\u003e\\u2028\\u0026"')
+        self.assertEqual([safe_cell(v) for v in ("-12.50", "+SUM(A1)", "@x", "ok")], ["-12.50", "'+SUM(A1)", "'@x", "ok"])
+        # delete refuses a folder that isn't a ledger, and leaves other files alone
+        other = self.tmp / "not-a-ledger"
+        other.mkdir()
+        (other / "keep.txt").write_text("x", encoding="utf-8")
+        code, _ = run("--ledger", other, "ledger", "delete", "--yes")
+        self.assertNotEqual(code, 0)
+        self.assertTrue((other / "keep.txt").exists())
+        (ledger / "mine.txt").write_text("x", encoding="utf-8")
+        _, gone = run("--ledger", ledger, "ledger", "delete", "--yes")
+        self.assertEqual(gone["kept"], ["mine.txt"])
+        self.assertFalse((ledger / "ledger.json").exists())
+
+    def test_xlsx_limits(self):
+        import sa_ledger
+        wide = self.tmp / "wide.xlsx"
+        make_xlsx(wide, [["Date", "Narration", "Amount"], ["2026-11-01", "Tea", 50]])
+        with zipfile.ZipFile(wide) as z:
+            parts = {n: z.read(n) for n in z.namelist()}
+        sheet = parts["xl/worksheets/sheet1.xml"].decode()
+        parts["xl/worksheets/sheet1.xml"] = sheet.replace(
+            "</row>", '<c r="ZZZZZZZ1" t="inlineStr"><is><t>far</t></is></c></row>', 1).encode()
+        with zipfile.ZipFile(wide, "w") as z:  # a far-right cell used to build a giant row
+            for n, b in parts.items():
+                z.writestr(n, b)
+        rows = sa_ledger.xlsx_rows(wide)
+        self.assertLess(len(rows[0]), 10)
+        self.assertEqual(rows[1][1], "Tea")
+        broken = self.tmp / "broken.xlsx"
+        broken.write_bytes(b"PK\x03\x04 not really a zip")
+        code, out = run("--ledger", self.tmp / "l2", "import", broken)
+        self.assertTrue(any("could not read this .xlsx" in p for p in out["problems"]), out)
+
 def make_xlsx(path: Path, rows):
     """Write a minimal one-sheet .xlsx using inline strings."""
     def cell(ref, v):

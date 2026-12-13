@@ -10,12 +10,11 @@ from __future__ import annotations
 
 import html
 import json
-import os
 from datetime import datetime
 from pathlib import Path
 
 from sa_analysis import is_income, is_refund, is_spend, signed_spend, spend_cat
-from sa_core import CATEGORIES, mask_digits, money
+from sa_core import CATEGORIES, mask_digits, money, script_json, write_private
 from sa_render import DISCLAIMER
 from sa_story import (STORY_CSS, STORY_HTML, STORY_JS, THEME_HEAD_JS, THEME_TOGGLE_HTML, THEME_TOGGLE_JS,
                       story_data)
@@ -84,7 +83,7 @@ def build_page(a: dict, txns: list, state: dict, groups: dict, ledger_dir: Path)
         "disclaimer": DISCLAIMER,
         "story": story_data(a, txns),
     }
-    blob = json.dumps(data, ensure_ascii=False, default=str).replace("</", "<\\/")
+    blob = script_json(data, default=str)
     # STORY_CSS carries the theme variables, so it goes first and the dashboard's own rules build on it.
     page = (PAGE.replace("__THEME_VARS__", STORY_CSS).replace("__STORY_HTML__", STORY_HTML).replace("__STORY_JS__", STORY_JS)
             .replace("__THEME_HEAD__", THEME_HEAD_JS).replace("__THEME_TOGGLE_JS__", THEME_TOGGLE_JS)
@@ -93,14 +92,8 @@ def build_page(a: dict, txns: list, state: dict, groups: dict, ledger_dir: Path)
 
 
 def write_page(path: Path, a: dict, txns: list, state: dict, groups: dict, ledger_dir: Path) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(build_page(a, txns, state, groups, ledger_dir), encoding="utf-8")
-    try:
-        os.chmod(tmp, 0o600)  # same as the ledger: readable only by the owner
-    except OSError:
-        pass
-    tmp.replace(path)
+    # same as the ledger: readable only by the owner, written atomically
+    write_private(path, build_page(a, txns, state, groups, ledger_dir))
     return path
 
 
@@ -366,7 +359,9 @@ function table(rows){const sorted=rows.slice().sort((a,b)=>{let x=a[S.sort],y=b[
       el("td",{class:"desc small muted",text:t.desc,title:t.desc}));return tr;}));
   $("more").hidden=rows.length<=shown;$("more").textContent="Show more ("+(rows.length-shown)+" left)";}
 
-function detail(t){const b=$("dlgbody");const amt=(t.dir==="credit"?"+":"")+money(t.a);const who=t.m+", "+amt+" on "+t.d+" (id "+t.id+")";
+// Merchant text comes from the statement, so the copied prompt carries a short, plain version of it.
+const clip=s=>String(s||"").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029"`<>{}\[\]\\]/g," ").replace(/\s+/g," ").trim().slice(0,40);
+function detail(t){const b=$("dlgbody");const amt=(t.dir==="credit"?"+":"")+money(t.a);const m=clip(t.m);const who=m+", "+amt+" on "+t.d+" (id "+t.id+")";
   const dl=el("dl");const add=(k,v)=>{if(v==null||v==="")return;dl.append(el("dt",{text:k}),el("dd",{text:v}));};
   add("Date",t.d);add("Merchant",t.m);add("Amount",amt);add("Category",t.c+(t.k==="refund"?" (refund, reduces "+t.sc+")":""));
   add("Counts as",{spend:"spending",refund:"a refund against spending",income:"income"}[t.k]||t.c+", not spending");
@@ -374,9 +369,9 @@ function detail(t){const b=$("dlgbody");const amt=(t.dir==="credit"?"+":"")+mone
   add("Account",t.acct);add("Narration",t.desc);if(t.bal!=null)add("Balance after",money(t.bal));add("Id",t.id);
   if(dupIds.has(t.id))add("Flag","Possible duplicate charge");
   const P=[["Change this transaction's category…","In my finance ledger, change the category of "+who+" to: "],
-    ["Always categorise this merchant…","In my finance ledger, add a rule so payments like \""+t.m+"\" are always categorised as: "],
+    ["Always categorise this merchant…","In my finance ledger, add a rule so payments like \""+m+"\" are always categorised as: "],
     ["What is this payment?","In my finance ledger, what is "+who+"? Is it recurring, unusual or a duplicate?"],
-    ["How much have I spent here in total?","In my finance ledger, how much have I spent at "+t.m+" in total and by month?"]];
+    ["How much have I spent here in total?","In my finance ledger, how much have I spent at "+m+" in total and by month?"]];
   b.replaceChildren(el("div",{style:"display:flex;justify-content:space-between;gap:8px"},el("h2",{text:t.m}),
     el("button",{"aria-label":"Close",text:"Close",onclick:()=>$("dlg").close()})),dl,
     el("div",{class:"small muted",text:"Ask Claude (copies a prompt; finish the sentence in your chat):"}),

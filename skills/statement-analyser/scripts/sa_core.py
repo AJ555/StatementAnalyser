@@ -5,7 +5,10 @@ Standard library only. Python 3.8+.
 from __future__ import annotations
 
 import calendar
+import json
+import os
 import re
+import tempfile
 from datetime import date, datetime, timedelta
 
 CATEGORIES = [
@@ -160,11 +163,70 @@ SYMBOLS = {"INR": "₹", "USD": "$", "EUR": "€", "GBP": "£", "AED": "AED ", "
 # ---------------------------------------------------------------- masking --
 
 def mask_digits(text: str) -> str:
-    """Mask runs of 8+ digits (spaces allowed inside) to XXXX + last 4."""
-    def repl(m):
+    """Mask long numbers to XXXX + last 4: runs of 8+ digits with spaces inside, and
+    runs of 12+ digits split by - . or / (card or account numbers written 4111-1111-...).
+    Dates (8 digits at most) are left alone."""
+    def repl(m, need):
         digits = re.sub(r"\D", "", m.group(0))
-        return "XXXX" + digits[-4:] if len(digits) >= 8 else m.group(0)
-    return re.sub(r"\d[\d ]{6,}\d", repl, text)
+        return "XXXX" + digits[-4:] if len(digits) >= need else m.group(0)
+    text = re.sub(r"\d+(?:[-./ ]\d+){2,}", lambda m: repl(m, 12), text)
+    return re.sub(r"\d[\d ]{6,}\d", lambda m: repl(m, 8), text)
+
+
+# ------------------------------------------------------------- safe output --
+
+_SCRIPT_ESCAPES = {"<": "\\u003c", ">": "\\u003e", "&": "\\u0026", "\u2028": "\\u2028", "\u2029": "\\u2029"}
+
+
+def script_json(obj, **kw) -> str:
+    """JSON that is safe inside an HTML <script> block: no character in it can close
+    the block, open a comment, or end a JS line."""
+    text = json.dumps(obj, ensure_ascii=False, **kw)
+    return re.sub("[<>&\u2028\u2029]", lambda m: _SCRIPT_ESCAPES[m.group(0)], text)
+
+
+def safe_cell(value):
+    """Stop spreadsheet apps running a cell as a formula (CSV injection)."""
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        try:
+            float(value.replace(",", ""))  # a plain negative number stays a number
+            return value
+        except ValueError:
+            return "'" + value
+    return value
+
+
+def write_private(path, text: str, encoding: str = "utf-8", newline=None) -> None:
+    """Write a file readable only by its owner, atomically. A temp file with a random
+    name is made in the same folder, then moved over the target, so a symlink planted
+    at the target is replaced rather than written through."""
+    path = os.fspath(path)
+    folder = os.path.dirname(os.path.abspath(path))
+    os.makedirs(folder, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=folder, prefix=".sa-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding=encoding, newline=newline) as fh:
+            fh.write(text)
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def private_dir(path) -> None:
+    """Create a folder readable only by its owner (or tighten one the skill created)."""
+    os.makedirs(path, exist_ok=True)
+    try:
+        os.chmod(path, 0o700)
+    except OSError:
+        pass
 
 
 def last4(value) -> str:

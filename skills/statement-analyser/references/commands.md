@@ -158,6 +158,7 @@ Output: `written`, `open` (a `file://` URL), `focus` (title, figure, command),
 finance.py ledger info                    # accounts, date ranges, statements imported
 finance.py ledger export [--out file.csv]  # all transactions as CSV
 finance.py ledger remove-source FILE       # drop everything imported from FILE
-finance.py ledger delete --yes             # delete the ledger folder; only after the user confirms
-                                           # ("deleted": false if there was no ledger there)
+finance.py ledger delete --yes             # delete the ledger; only after the user confirms. Removes only the
+                                           # skill's own files, refuses a folder without ledger.json, and lists
+                                           # any other files it left ("deleted": false if there was no ledger)
 ```
