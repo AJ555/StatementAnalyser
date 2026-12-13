@@ -496,6 +496,7 @@ class StoryTests(TempLedger):
             text = page.read_text(encoding="utf-8")
             self.assertNotIn("<img", text, page.name)
             self.assertNotIn("<!--<script>", text, page.name)
+        self.assertNotIn("<", (rep / "report.md").read_text(encoding="utf-8"))
         csv_text = (rep / "transactions.csv").read_text(encoding="utf-8-sig")
         self.assertIn("'=HYPERLINK", csv_text)
         self.assertEqual(script_json("</script>\u2028&"), '"\\u003c/script\\u003e\\u2028\\u0026"')

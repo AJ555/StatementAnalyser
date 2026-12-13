@@ -160,7 +160,8 @@ def render_markdown(a: dict, problems: list) -> str:
     now = datetime.now()
     L.append(f"\n---\n_Snapshot made {now.day} {now.strftime('%b %Y, %H:%M')}; fixes and new statements show up on the "
              f"live dashboard, or run the report again. {DISCLAIMER}_")
-    return "\n".join(L) + "\n"
+    # Statement text can hold markup; a Markdown viewer must show it, not render it.
+    return "\n".join(L).replace("<", "&lt;").replace(">", "&gt;") + "\n"
 
 
 # ------------------------------------------------------------------- html --
