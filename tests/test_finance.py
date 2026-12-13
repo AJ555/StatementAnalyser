@@ -449,6 +449,25 @@ class StoryTests(TempLedger):
         self.assertIn("function showRows()", (self.ledger / "dashboard.html").read_text(encoding="utf-8"))
 
 
+    def test_v233_fixes(self):
+        import os
+        import stat
+        out_dir = self.tmp / "rep"
+        self.cli("report", "--out", out_dir)
+        data = json.loads((out_dir / "analysis.json").read_text(encoding="utf-8"))
+        subs = [i for i in data["insights"] if i["type"] == "subscriptions"][0]
+        # a card charge seen only once is named but kept out of the monthly total
+        self.assertIn("Seen only once so far, not counted", subs["insight"])
+        self.assertNotIn("₹3,384", subs["insight"])
+        if os.name == "posix":
+            self.assertEqual(stat.S_IMODE(os.stat(out_dir).st_mode), 0o700)
+            for f in out_dir.iterdir():
+                self.assertEqual(stat.S_IMODE(f.stat().st_mode), 0o600, f.name)
+            # a file left from an earlier run is tightened too
+            os.chmod(out_dir / "report.md", 0o644)
+            self.cli("report", "--out", out_dir, "--format", "md")
+            self.assertEqual(stat.S_IMODE((out_dir / "report.md").stat().st_mode), 0o600)
+
 def make_xlsx(path: Path, rows):
     """Write a minimal one-sheet .xlsx using inline strings."""
     def cell(ref, v):

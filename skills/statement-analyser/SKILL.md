@@ -5,7 +5,7 @@ license: MIT
 compatibility: Needs Python 3.8+ (standard library only). Runs offline; no API keys.
 metadata:
   author: Ajayveer Singh Pasricha
-  version: "2.3.2"
+  version: "2.3.3"
   tags: personal-finance, bank-statement, credit-card, budgeting, expense-tracker, india, upi
 ---
 

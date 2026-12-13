@@ -516,7 +516,9 @@ def analyse(txns: list, statements: list, budgets=None, goals=None, currency=Non
             return "good" if v >= good else ("watch" if v >= watch else "act")
         return "good" if v <= good else ("watch" if v <= watch else "act")
     savings_rate = (avg_income - avg_spend) / avg_income if avg_income else None
-    subs_monthly = sum(r["monthly_cost"] for r in recurring if r["category"] == "Subscriptions" and r["status"] == "active")
+    # A subscription seen only once isn't confirmed as recurring yet, so it stays out of the monthly total.
+    subs_monthly = sum(r["monthly_cost"] for r in recurring if r["category"] == "Subscriptions"
+                       and r["status"] == "active" and r["cadence"] != "seen once")
     disc = sum(avg_by_cat.get(c, 0) for c in DISCRETIONARY)
     fee_share = fees["total"] / gross if gross else 0
     health = [
@@ -610,16 +612,30 @@ def build_insights(a: dict) -> list:
         add("duplicate", f"{dup['merchant']} charged {money(dup['amount'], cur)} twice {when} on "
             f"{dup['account']}. If it wasn't two purchases, raise a dispute with the {'bank' if reg != 'IN' else 'bank or card issuer'}.",
             0, 8, f"{dup['merchant']} charged you twice {when}", money(dup["amount"], cur))
-    subs = [r for r in a["recurring"] if r["category"] == "Subscriptions" and r["status"] == "active"]
+    active_subs = [r for r in a["recurring"] if r["category"] == "Subscriptions" and r["status"] == "active"]
+    # Charges seen only once aren't confirmed subscriptions: name them, but keep them out of the total.
+    subs = [r for r in active_subs if r["cadence"] != "seen once"]
+    once = [r for r in active_subs if r["cadence"] == "seen once"]
     if subs:
         total = sum(r["monthly_cost"] for r in subs)
         uniq = list(dict.fromkeys(r["merchant"] for r in subs))
         names = ", ".join(uniq)
         extra = (" Review UPI AutoPay mandates in your UPI app and card standing instructions to stop the ones you don't use."
                  if reg == "IN" else " Check your card's or app store's subscription list for ones you've forgotten.")
+        maybe = ""
+        if once:
+            once_names = ", ".join(dict.fromkeys(f"{r['merchant']} on {r['account']}" for r in once))
+            maybe = f" Seen only once so far, not counted: {once_names}."
         add("subscriptions", f"{len(uniq)} subscriptions cost about {money(total, cur)} a month "
-            f"({money(total * 12, cur)} a year): {names}.{extra} Annual or family plans are usually 15–40% cheaper.",
+            f"({money(total * 12, cur)} a year): {names}.{extra} Annual or family plans are usually 15–40% cheaper.{maybe}",
             total * 0.3, 6, f"{len(uniq)} subscriptions running", money(total, cur) + "/mo")
+    elif once:  # e.g. a single month of statements: nothing has repeated yet
+        total = sum(r["monthly_cost"] for r in once)
+        once_names = ", ".join(dict.fromkeys(r["merchant"] for r in once))
+        add("subscriptions", f"{len(once)} charges look like subscriptions but have been seen only once so far: "
+            f"{once_names}. If they repeat every month they come to about {money(total, cur)} a month. "
+            "Add next month's statement to confirm.",
+            0, 4, f"{len(once)} possible subscriptions", money(total, cur) + "/mo if monthly")
     double = [r for r in a["recurring"] if r.get("also_on")]
     if double:
         names = sorted({r["merchant"] for r in double})

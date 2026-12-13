@@ -8,8 +8,29 @@
   "plugins": [
     {
       "name": "statement-analyser",
-      "source": "./",
+      "source": "./skills",
+      "strict": false,
+      "skills": [
+        "./statement-analyser"
+      ],
       "description": "Personal finance analyst for bank and credit card statements (PDF, scan, CSV or Excel). Builds a private local ledger, categorises spending, finds subscriptions, fees and duplicate charges, tracks budgets and goals, and answers money questions with exact figures. Runs offline, no API keys.",
+      "version": "2.3.3",
+      "author": {
+        "name": "Ajayveer Singh Pasricha",
+        "url": "https://github.com/AJ555"
+      },
+      "homepage": "https://github.com/AJ555/StatementAnalyser",
+      "repository": "https://github.com/AJ555/StatementAnalyser",
+      "license": "MIT",
+      "keywords": [
+        "personal-finance",
+        "bank-statement",
+        "credit-card",
+        "budgeting",
+        "expense-tracker",
+        "india",
+        "upi"
+      ],
       "category": "productivity",
       "tags": [
         "finance",

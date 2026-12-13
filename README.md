@@ -85,7 +85,7 @@ skills/statement-analyser/  the skill (this is what gets installed, zipped and u
   scripts/                  finance.py CLI and its modules
   references/               commands, question recipes, JSON schema, categories, extraction prompt
   assets/                   made-up sample statements (JSON, CSV)
-.claude-plugin/             Claude Code plugin and marketplace manifests
+.claude-plugin/             Claude Code marketplace manifest (installs only skills/)
 tests/                      unit tests (python3 -m unittest discover -s tests)
 test-kit/                   sample PDFs and a manual test guide (TESTING.md)
 build.py                    builds dist/statement-analyser.zip

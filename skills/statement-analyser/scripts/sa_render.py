@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import html
 import json
+import os
 from pathlib import Path
 
 from sa_core import money
@@ -398,8 +399,31 @@ def write_csv(path: Path, rows: list, fields: list) -> None:
             w.writerow(r)
 
 
+def _private(paths: list) -> None:
+    """Reports hold transactions, so keep them readable by the owner only, like the ledger."""
+    for p in paths:
+        try:
+            os.chmod(p, 0o600)
+        except OSError:
+            pass
+
+
 def write_outputs(a: dict, txns: list, problems: list, out: Path, formats: set) -> list:
     out.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(out, 0o700)
+    except OSError:
+        pass
+    old_umask = os.umask(0o077)  # new files are created owner-only
+    try:
+        written = _write_all(a, txns, problems, out, formats)
+    finally:
+        os.umask(old_umask)
+    _private(written)  # files from an earlier run keep their old mode, so set it again
+    return [str(p) for p in written]
+
+
+def _write_all(a: dict, txns: list, problems: list, out: Path, formats: set) -> list:
     written = []
     if "md" in formats:
         (out / "report.md").write_text(render_markdown(a, problems), encoding="utf-8")
@@ -418,4 +442,4 @@ def write_outputs(a: dict, txns: list, problems: list, out: Path, formats: set) 
         write_csv(out / "recurring.csv", a["recurring"], ["merchant", "category", "account", "cadence", "typical_amount",
                                                           "monthly_cost", "annual_cost", "last_seen", "next_expected", "status"])
         written += [out / n for n in ("transactions.csv", "categories.csv", "months.csv", "recurring.csv")]
-    return [str(p) for p in written]
+    return written
